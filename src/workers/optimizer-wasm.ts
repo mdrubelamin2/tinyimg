@@ -32,8 +32,7 @@ export async function ensureQuant(): Promise<void> {
   if (quantPromise) return quantPromise
   quantPromise = (async () => {
     const wasmRes = await fetch(quantWasm)
-    const wasmBuffer = await wasmRes.arrayBuffer()
-    await initQuant({ wasmBinary: wasmBuffer })
+    await initQuant({ module_or_path: await wasmRes.arrayBuffer() })
   })()
   await quantPromise
 }

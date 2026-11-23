@@ -29,9 +29,10 @@ void (async () => {
   if ('serviceWorker' in navigator) {
     const swUrl = import.meta.env.DEV ? '/dev-sw.js?dev-sw' : '/sw.js'
 
-    // The controllerchange event fires when a new service worker takes over
+    const hasExistingController = navigator.serviceWorker.controller !== null
+
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      globalThis.location.reload()
+      if (hasExistingController) globalThis.location.reload()
     })
 
     void (async () => {

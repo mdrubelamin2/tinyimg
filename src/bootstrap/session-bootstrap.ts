@@ -5,7 +5,7 @@ import { preloadThumbnailWorker } from '@/thumbnails/thumbnail-generator'
 import 'scheduler-polyfill'
 
 export async function bootstrapSession(): Promise<void> {
-  await requestPersistence()
+  void requestPersistence()
   await clearSessionStorage()
 
   scheduler.postTask(
