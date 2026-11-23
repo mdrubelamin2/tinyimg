@@ -1,0 +1,3 @@
+src/workers/worker-pool-v2.ts
+src/services/worker-coordinator.ts
+src/store/image-store.ts
