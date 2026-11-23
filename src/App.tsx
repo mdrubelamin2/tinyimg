@@ -17,9 +17,10 @@ import { preview$ } from './store/preview-store'
 
 const ResultsTable = lazy(() => import('@/components/ResultsTable'))
 
-const AppFooterFaq = lazy(() =>
-  import('@/components/AppFooterFaq').then((m) => ({ default: m.AppFooterFaq })),
-)
+const AppFooterFaq = lazy(async () => {
+  const m = await import('@/components/AppFooterFaq')
+  return { default: m.AppFooterFaq }
+})
 
 export default function App() {
   const { theme } = useTheme()

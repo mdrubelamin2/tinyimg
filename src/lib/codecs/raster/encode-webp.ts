@@ -17,24 +17,24 @@ export async function encodeWebpLossless(imageData: ImageData): Promise<EncodeRe
 export async function encodeWebpWithPreset(
   imageData: ImageData,
   pTry: RasterEncodePreset,
-  smallTransparent: boolean,
-  disableSmallTransparentWebpFallback: boolean,
+  isSmallTransparent: boolean,
+  shouldDisableSmallTransparentWebpFallback: boolean,
 ): Promise<EncodeResult> {
   const webpQuality =
-    smallTransparent && !disableSmallTransparentWebpFallback
+    isSmallTransparent && !shouldDisableSmallTransparentWebpFallback
       ? WEBP_QUALITY_TRANSPARENT
       : pTry.webp.quality
   const data = await encode(imageData, {
     method: pTry.webp.method,
     quality: webpQuality,
     use_sharp_yuv: pTry.webp.use_sharp_yuv,
-    ...(pTry.webp.sns_strength == null ? {} : { sns_strength: pTry.webp.sns_strength }),
-    ...(pTry.webp.filter_strength == null ? {} : { filter_strength: pTry.webp.filter_strength }),
-    ...(pTry.webp.filter_sharpness == null ? {} : { filter_sharpness: pTry.webp.filter_sharpness }),
-    ...(pTry.webp.autofilter == null ? {} : { autofilter: pTry.webp.autofilter }),
-    ...(pTry.webp.exact == null ? {} : { exact: pTry.webp.exact }),
-    ...(pTry.webp.near_lossless == null ? {} : { near_lossless: pTry.webp.near_lossless }),
-    ...(pTry.webp.alpha_quality == null ? {} : { alpha_quality: pTry.webp.alpha_quality }),
+    ...(pTry.webp.sns_strength != null && { sns_strength: pTry.webp.sns_strength }),
+    ...(pTry.webp.filter_strength != null && { filter_strength: pTry.webp.filter_strength }),
+    ...(pTry.webp.filter_sharpness != null && { filter_sharpness: pTry.webp.filter_sharpness }),
+    ...(pTry.webp.autofilter != null && { autofilter: pTry.webp.autofilter }),
+    ...(pTry.webp.exact != null && { exact: pTry.webp.exact }),
+    ...(pTry.webp.near_lossless != null && { near_lossless: pTry.webp.near_lossless }),
+    ...(pTry.webp.alpha_quality != null && { alpha_quality: pTry.webp.alpha_quality }),
   })
   return { data, lossless: false }
 }

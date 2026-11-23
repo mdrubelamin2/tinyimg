@@ -13,14 +13,13 @@ import {
 class MockDataTransferItemList {
   [index: number]: DataTransferItem
 
-  get length() {
-    return this.items.length
-  }
+  readonly items: DataTransferItem[]
 
-  private readonly items: DataTransferItem[]
+  readonly length: number
 
   constructor(items: DataTransferItem[]) {
     this.items = items
+    this.length = items.length
   }
 
   item(index: number) {
@@ -91,7 +90,7 @@ describe('queue-intake', () => {
       },
     )
 
-    let payloadsExpired = false
+    let isPayloadsExpired = false
 
     const liveList = new MockDataTransferItemList([
       {
@@ -101,17 +100,17 @@ describe('queue-intake', () => {
         type: first.type,
         webkitGetAsEntry: () => {
           queueMicrotask(() => {
-            payloadsExpired = true
+            isPayloadsExpired = true
           })
           return createFileEntry(first)
         },
       } as unknown as DataTransferItem,
       {
-        getAsFile: () => (payloadsExpired ? null : second),
+        getAsFile: () => (isPayloadsExpired ? null : second),
         getAsString: () => {},
         kind: 'file',
         type: second.type,
-        webkitGetAsEntry: () => (payloadsExpired ? null : createFileEntry(second)),
+        webkitGetAsEntry: () => (isPayloadsExpired ? null : createFileEntry(second)),
       } as unknown as DataTransferItem,
     ])
     liveList.prime()

@@ -1,0 +1,16 @@
+[run]
+bun = true
+
+[fmt]
+arrowParens = "always"
+bracketSameLine = false
+bracketSpacing = true
+endOfLine = "lf"
+jsxSingleQuote = true
+printWidth = 100
+semi = false
+singleAttributePerLine = true
+singleQuote = true
+sortTailwindcss = true
+tabWidth = 2
+trailingComma = "all"

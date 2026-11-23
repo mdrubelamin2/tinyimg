@@ -114,13 +114,11 @@ export function computeDownscaleRatio(
   outW: number,
   outH: number,
 ): number {
-  if (outW <= 0 || outH <= 0 || srcW <= 0 || srcH <= 0) return 1
-  return Math.max(srcW / outW, srcH / outH)
+  return outW <= 0 || outH <= 0 || srcW <= 0 || srcH <= 0 ? 1 : Math.max(srcW / outW, srcH / outH)
 }
 
 export function qualityBoostFromRatio(s: number): number {
-  if (!Number.isFinite(s) || s <= 1 + DOWNSCALE_EPS) return 0
-  if (s < MIN_DOWNSCALE_RATIO_FOR_BOOST) return 0
+  if (!Number.isFinite(s) || s <= 1 + DOWNSCALE_EPS || s < MIN_DOWNSCALE_RATIO_FOR_BOOST) return 0
   const raw = BOOST_K * Math.log2(s)
   return Math.min(BOOST_MAX, Math.max(0, Math.round(raw)))
 }

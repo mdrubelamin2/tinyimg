@@ -29,7 +29,25 @@ export function computeOptimalWorkerCount(): number {
   return memoryBoundedWorkerCap(n)
 }
 
-function checkIsMobileByUA(): boolean {
+function isLikelyMobile(): boolean {
+  // 1. Prioritize Explicit "Desktop Mode" / Chrome Signal
+  // This is the only way to catch mobile devices asking to look like desktops
+  // @ts-expect-error: userAgentData is a modern API not yet in all TS lib definitions
+  if (navigator.userAgentData?.mobile) return true
+
+  // 2. Identify "Coarse" Input (Finger/Stylus)
+  // This captures touch laptops, iPads, and phones
+  const hasTouchscreen = globalThis.matchMedia('(any-pointer: coarse)').matches
+
+  // 3. Size Heuristic
+  const isSmallScreen = window.innerWidth <= 1024
+
+  // We return true if they HAVE touch capability AND (small screen OR mobile OS)
+  // This correctly excludes Touch Laptops with large screens and no mobile UA.
+  return hasTouchscreen && (isSmallScreen || isMobileByUA())
+}
+
+function isMobileByUA(): boolean {
   const { maxTouchPoints, platform, userAgent } = globalThis.navigator
 
   // Standard regex for Android/iOS
@@ -39,24 +57,6 @@ function checkIsMobileByUA(): boolean {
   const isIpadOS = platform === 'iPad' || (platform === 'MacIntel' && maxTouchPoints > 0)
 
   return isHandheld || isIpadOS
-}
-
-function isLikelyMobile(): boolean {
-  // 1. Prioritize Explicit "Desktop Mode" / Chrome Signal
-  // This is the only way to catch mobile devices asking to look like desktops
-  // @ts-expect-error: userAgentData is a modern API not yet in all TS lib definitions
-  if (navigator.userAgentData?.mobile) return true
-
-  // 2. Identify "Coarse" Input (Finger/Stylus)
-  // This captures touch laptops, iPads, and phones
-  const hasTouchScreen = globalThis.matchMedia('(any-pointer: coarse)').matches
-
-  // 3. Size Heuristic
-  const isSmallScreen = window.innerWidth <= 1024
-
-  // We return true if they HAVE touch capability AND (small screen OR mobile OS)
-  // This correctly excludes Touch Laptops with large screens and no mobile UA.
-  return hasTouchScreen && (isSmallScreen || checkIsMobileByUA())
 }
 
 /**

@@ -23,12 +23,12 @@ export async function runOptimizeTask(input: OptimizeTaskInput): Promise<WorkerO
   const originalExtension = options.originalExtension ?? ''
   const originalSize = options.originalSize
 
-  let settled = false
+  let isSettled = false
   let result: undefined | WorkerOutbound
 
   const finish = (payload: WorkerOutbound): void => {
-    if (settled) return
-    settled = true
+    if (isSettled) return
+    isSettled = true
     clearTimeout(timeoutId)
     result = payload
   }

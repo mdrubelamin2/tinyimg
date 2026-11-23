@@ -34,12 +34,7 @@ function createBaseItem(): ImageItem {
   }
 }
 
-function resultPayload(
-  id: string,
-  resultId: string,
-  format: string,
-  bytes: Uint8Array,
-): WorkerOutboundResult {
+function resultPayload(resultId: string, format: string, bytes: Uint8Array): WorkerOutboundResult {
   const copy = new Uint8Array(bytes.byteLength)
   copy.set(bytes)
   const buf = copy.buffer.slice(copy.byteOffset, copy.byteOffset + copy.byteLength) as ArrayBuffer
@@ -47,7 +42,7 @@ function resultPayload(
     encodedBytes: buf,
     format,
     formattedSize: (buf.byteLength / 1024).toFixed(1),
-    id,
+    id: 'item-1',
     label: format.toUpperCase(),
     lossless: false,
     mimeType: `image/${format === 'jpeg' ? 'jpeg' : format}`,
@@ -104,7 +99,7 @@ describe('queue worker results via image-store', () => {
       items: new Map([[item.id, item]]),
     })
 
-    const response = resultPayload('item-1', 'webp', 'webp', new Uint8Array([97, 98, 99]))
+    const response = resultPayload('webp', 'webp', new Uint8Array([97, 98, 99]))
 
     useImageStore.getState()._applyWorkerResult(response)
     await flushAsyncWork()
@@ -157,12 +152,8 @@ describe('queue worker results via image-store', () => {
         return { payloadKey: `out:${id}:${resultId}` }
       })
 
-    useImageStore
-      .getState()
-      ._applyWorkerResult(resultPayload('item-1', 'webp', 'webp', new Uint8Array([1])))
-    useImageStore
-      .getState()
-      ._applyWorkerResult(resultPayload('item-1', 'png', 'png', new Uint8Array([2])))
+    useImageStore.getState()._applyWorkerResult(resultPayload('webp', 'webp', new Uint8Array([1])))
+    useImageStore.getState()._applyWorkerResult(resultPayload('png', 'png', new Uint8Array([2])))
     await flushAsyncWork()
     await vi.waitUntil(() => persistSpy.mock.calls.length >= 2, {
       interval: 5,

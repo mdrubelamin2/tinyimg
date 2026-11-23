@@ -5,7 +5,7 @@ import { preview$ } from '@/store/preview-store'
 
 const ImagePreviewLazy = lazy(() => import('@/components/preview/ImagePreview'))
 
-const PreviewPortal = () => {
+export default function PreviewPortal() {
   const preview = useValue(preview$)
   const [previewSt, setPreviewSt] = useState(preview)
 
@@ -34,5 +34,3 @@ const PreviewPortal = () => {
     </div>
   )
 }
-
-export default PreviewPortal

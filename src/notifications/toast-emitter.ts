@@ -4,12 +4,12 @@ import { toast } from 'sonner'
 export const INTAKE_PROGRESS_TOAST_ID = 'intake-progress'
 
 export function syncIntakeProgressToast(
-  active: boolean,
+  isActive: boolean,
   label: string,
   processed: number,
   total: number,
 ): void {
-  if (!active) {
+  if (!isActive) {
     toast.dismiss(INTAKE_PROGRESS_TOAST_ID)
     return
   }

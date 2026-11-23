@@ -26,7 +26,7 @@ export async function createNfsaAdapter(): Promise<StorageAdapter> {
 
   return {
     async clear(): Promise<void> {
-      const todo = [...index.entries()]
+      const todo = [...index]
       await Promise.all(
         todo.map(async ([key, name]) => {
           try {
@@ -123,7 +123,7 @@ export async function createNfsaAdapter(): Promise<StorageAdapter> {
         await writable.close()
         index.set(key, name)
       } catch (error) {
-        await writable.abort().catch(() => {})
+        await Promise.allSettled([writable.abort()])
         throw error
       }
     },

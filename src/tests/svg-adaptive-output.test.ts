@@ -116,7 +116,7 @@ vi.mock('@/workers/optimizer-wasm', () => ({
 // We need to mock Resvg since it's a WASM module that might not run in this environment
 vi.mock('@resvg/resvg-wasm', () => {
   return {
-    Resvg: vi.fn().mockImplementation((_text, options) => {
+    Resvg: vi.fn().mockImplementation(function (_text, options) {
       let width = 100
       let height = 100
 

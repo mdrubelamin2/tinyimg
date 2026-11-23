@@ -7,8 +7,9 @@ const THEME_SWITCHING_CLASS = 'theme-switching'
 export type StoredTheme = 'dark' | 'light' | 'system'
 
 export function readStoredTheme(): StoredTheme {
-  if (globalThis.window === undefined) return 'system'
-  return (safeGetItem(THEME_STORAGE_KEY) as StoredTheme) ?? 'system'
+  return globalThis.window === undefined
+    ? 'system'
+    : ((safeGetItem(THEME_STORAGE_KEY) as StoredTheme) ?? 'system')
 }
 
 export function resolveTheme(theme: StoredTheme): 'dark' | 'light' {
@@ -20,8 +21,8 @@ export function syncThemeToDom(resolved: 'dark' | 'light'): void {
   const root = document.documentElement
   const isDark = resolved === 'dark'
   const hasDarkClass = root.classList.contains('dark')
-  const needsToggle = (isDark && !hasDarkClass) || (!isDark && hasDarkClass)
-  if (!needsToggle) return
+  const isNeedsToggle = (isDark && !hasDarkClass) || (!isDark && hasDarkClass)
+  if (!isNeedsToggle) return
 
   root.classList.add(THEME_SWITCHING_CLASS)
   root.classList.toggle('dark', isDark)
@@ -37,7 +38,7 @@ function getSystemTheme(): 'dark' | 'light' {
   return globalThis.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
 }
 
-let mediaListenerAttached = false
+let isMediaListenerAttached = false
 
 export function applyThemeFromStorage(): void {
   syncThemeToDom(resolveTheme(readStoredTheme()))
@@ -45,8 +46,8 @@ export function applyThemeFromStorage(): void {
 
 /** Call once from main before React root (pairs with useTheme localStorage updates). */
 export function initSystemThemeMediaListener(): void {
-  if (globalThis.window === undefined || mediaListenerAttached) return
-  mediaListenerAttached = true
+  if (isMediaListenerAttached || globalThis.window === undefined) return
+  isMediaListenerAttached = true
   const mq = globalThis.matchMedia('(prefers-color-scheme: dark)')
   mq.addEventListener('change', onSystemPreferenceChange)
 }

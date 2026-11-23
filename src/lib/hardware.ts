@@ -4,8 +4,8 @@ export interface HardwareCapabilities {
 }
 
 export async function probeHardwareSupport(): Promise<HardwareCapabilities> {
-  let webCodecsAv1 = false
-  let webGpu = false
+  let isWebCodecsAv1 = false
+  let isWebGpu = false
 
   if (typeof VideoEncoder !== 'undefined') {
     try {
@@ -14,9 +14,9 @@ export async function probeHardwareSupport(): Promise<HardwareCapabilities> {
         height: 1080,
         width: 1920,
       })
-      webCodecsAv1 = support.supported === true
+      isWebCodecsAv1 = support.supported === true
     } catch {
-      webCodecsAv1 = false
+      isWebCodecsAv1 = false
     }
   }
 
@@ -29,14 +29,14 @@ export async function probeHardwareSupport(): Promise<HardwareCapabilities> {
       ).gpu
       if (gpu) {
         const adapter = await gpu.requestAdapter()
-        webGpu = !!adapter
+        isWebGpu = !!adapter
       }
     } catch {
-      webGpu = false
+      isWebGpu = false
     }
   } else {
-    webGpu = false
+    isWebGpu = false
   }
 
-  return { webCodecsAv1, webGpu }
+  return { webCodecsAv1: isWebCodecsAv1, webGpu: isWebGpu }
 }

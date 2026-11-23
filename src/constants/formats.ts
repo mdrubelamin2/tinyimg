@@ -10,22 +10,11 @@ export const STATUS_SUCCESS = 'success' as const
 export const STATUS_ERROR = 'error' as const
 
 export type ItemStatus =
-  | typeof STATUS_ERROR
-  | typeof STATUS_PENDING
-  | typeof STATUS_PROCESSING
-  | typeof STATUS_SUCCESS
+  typeof STATUS_ERROR | typeof STATUS_PENDING | typeof STATUS_PROCESSING | typeof STATUS_SUCCESS
 
 // --- Output format types ---
 export type OutputFormat =
-  | 'avif'
-  | 'heic'
-  | 'heif'
-  | 'jpeg'
-  | 'jxl'
-  | 'original'
-  | 'png'
-  | 'svg'
-  | 'webp'
+  'avif' | 'heic' | 'heif' | 'jpeg' | 'jxl' | 'original' | 'png' | 'svg' | 'webp'
 export type RasterFormat = 'avif' | 'heic' | 'heif' | 'jpeg' | 'png' | 'webp'
 export type SvgExportDensity = 'display' | 'legacy'
 export type SvgInternalFormat = 'avif' | 'heic' | 'heif' | 'jpeg' | 'jxl' | 'png' | 'webp'

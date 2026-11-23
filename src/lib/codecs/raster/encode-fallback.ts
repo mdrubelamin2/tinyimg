@@ -35,6 +35,7 @@ export async function encodeRasterWithFallback(
       if (attempt < maxAttempts - 1) continue
       throw new Error(
         `${effectiveFormat.toUpperCase()} encode failed: ${toErrorMessage(error, 'encoding error')}`,
+        { cause: error },
       )
     }
   }

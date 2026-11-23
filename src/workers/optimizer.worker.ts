@@ -38,14 +38,11 @@ const optimizer: OptimizerAPI = {
       options: payload.options,
     })
 
-    if (
-      result.type === 'RESULT' &&
+    return result.type === 'RESULT' &&
       result.encodedBytes instanceof ArrayBuffer &&
       result.encodedBytes.byteLength > 0
-    ) {
-      return Comlink.transfer(result, [result.encodedBytes])
-    }
-    return result
+      ? Comlink.transfer(result, [result.encodedBytes])
+      : result
   },
 
   async preloadWasm() {
@@ -54,9 +51,11 @@ const optimizer: OptimizerAPI = {
 }
 
 globalThis.onmessage = (event: MessageEvent<{ port: MessagePort; type: string }>) => {
-  if (event.data?.type === 'TASK_START') {
-    const port = event.data.port
-    Comlink.expose(optimizer, port)
-    port.start()
+  if (event.data?.type !== 'TASK_START') {
+    return
   }
+
+  const port = event.data.port
+  Comlink.expose(optimizer, port)
+  port.start()
 }

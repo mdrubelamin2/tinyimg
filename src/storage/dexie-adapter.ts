@@ -20,7 +20,13 @@ export function createDexieAdapter(dbName?: string): StorageAdapter {
   }
 
   const db = new TinyImgDatabase(dbName)
-  db.open().catch((error) => console.error('[DexieAdapter] db.open failed', error))
+  void (async () => {
+    try {
+      await db.open()
+    } catch (error) {
+      console.error('[DexieAdapter] db.open failed', error)
+    }
+  })()
 
   const adapter: StorageAdapter = {
     async clear(): Promise<void> {

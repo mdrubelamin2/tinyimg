@@ -20,7 +20,6 @@
 
 # Lockfiles should use LF
 *.lock text eol=lf
-package-lock.json text eol=lf
 bun.lock text eol=lf
 
 # Web assembly files

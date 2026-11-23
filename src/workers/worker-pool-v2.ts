@@ -78,17 +78,19 @@ export class WorkerPool {
 
   abortInFlightForItem(id: string): void {
     this.removeTasksForItem(id)
-    let changed = false
+    let isChanged = false
     for (const [key, entry] of this.active) {
-      if (entry.task.id === id) {
-        this.terminateWorkerForTask(key)
-        entry.controller.abort()
-        this.active.delete(key)
-        this.callbacks.onCancelled?.(key)
-        changed = true
+      if (entry.task.id !== id) {
+        continue
       }
+
+      this.terminateWorkerForTask(key)
+      entry.controller.abort()
+      this.active.delete(key)
+      this.callbacks.onCancelled?.(key)
+      isChanged = true
     }
-    if (changed) this.notifyActiveChange()
+    if (isChanged) this.notifyActiveChange()
     void this.pump()
   }
 
@@ -99,17 +101,19 @@ export class WorkerPool {
 
   cancelTask(taskId: string): void {
     this.pending = this.pending.filter((t) => `${t.id}:${t.resultId}` !== taskId)
-    let changed = false
+    let isChanged = false
     for (const [key, entry] of this.active) {
-      if (`${entry.task.id}:${entry.task.resultId}` === taskId) {
-        this.terminateWorkerForTask(key)
-        entry.controller.abort()
-        this.active.delete(key)
-        this.callbacks.onCancelled?.(taskId)
-        changed = true
+      if (`${entry.task.id}:${entry.task.resultId}` !== taskId) {
+        continue
       }
+
+      this.terminateWorkerForTask(key)
+      entry.controller.abort()
+      this.active.delete(key)
+      this.callbacks.onCancelled?.(taskId)
+      isChanged = true
     }
-    if (changed) this.notifyActiveChange()
+    if (isChanged) this.notifyActiveChange()
     void this.pump()
   }
 
@@ -239,16 +243,20 @@ export class WorkerPool {
   }
 
   private releaseWorker(entry: WorkerEntry) {
-    if (this.allWorkers.has(entry)) {
-      entry.idleTimeoutId = setTimeout(() => {
-        if (this.allWorkers.has(entry)) {
-          entry.worker.terminate()
-          this.allWorkers.delete(entry)
-          this.idleWorkers = this.idleWorkers.filter((e) => e !== entry)
-        }
-      }, WORKER_IDLE_TIMEOUT_MS)
-      this.idleWorkers.push(entry)
+    if (!this.allWorkers.has(entry)) {
+      return
     }
+
+    entry.idleTimeoutId = setTimeout(() => {
+      if (!this.allWorkers.has(entry)) {
+        return
+      }
+
+      entry.worker.terminate()
+      this.allWorkers.delete(entry)
+      this.idleWorkers = this.idleWorkers.filter((e) => e !== entry)
+    }, WORKER_IDLE_TIMEOUT_MS)
+    this.idleWorkers.push(entry)
   }
 
   private async runTask(key: TaskKey, task: Task, workerEntry: WorkerEntry): Promise<void> {
@@ -264,8 +272,8 @@ export class WorkerPool {
     const cleanup = () => {
       port1.close()
       this.activeWorkers.delete(key)
-      const hadTask = this.active.delete(key)
-      if (hadTask) this.notifyActiveChange()
+      const isHadTask = this.active.delete(key)
+      if (isHadTask) this.notifyActiveChange()
     }
 
     const handleError = () => {

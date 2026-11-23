@@ -36,8 +36,8 @@ function applyPersistFailure(response: WorkerOutboundResult, errorMessage: strin
     }
 
     if (isTerminal(nextItem)) {
-      const anyError = Object.values(nextItem.results).some((r) => r.status === STATUS_ERROR)
-      nextItem.status = anyError ? STATUS_ERROR : STATUS_SUCCESS
+      const isAnyError = Object.values(nextItem.results).some((r) => r.status === STATUS_ERROR)
+      nextItem.status = isAnyError ? STATUS_ERROR : STATUS_SUCCESS
       nextItem.progress = 100
     }
 
@@ -47,8 +47,8 @@ function applyPersistFailure(response: WorkerOutboundResult, errorMessage: strin
 }
 
 function isTerminal(item: ImageItem): boolean {
-  return !Object.values(item.results).some(
-    (r) => r.status === 'processing' || r.status === 'pending',
+  return Object.values(item.results).every(
+    (r) => !(r.status === 'processing' || r.status === 'pending'),
   )
 }
 
@@ -72,9 +72,9 @@ export function chunkResultResponsesForPersist(
   let currentBytes = 0
   for (const r of results) {
     const b = r.encodedBytes.byteLength
-    const overItems = current.length >= RESULT_PERSIST_BATCH_MAX_ITEMS
-    const overBytes = current.length > 0 && currentBytes + b > RESULT_PERSIST_BATCH_MAX_BYTES
-    if (current.length > 0 && (overItems || overBytes)) {
+    const isOverItems = current.length >= RESULT_PERSIST_BATCH_MAX_ITEMS
+    const isOverBytes = current.length > 0 && currentBytes + b > RESULT_PERSIST_BATCH_MAX_BYTES
+    if (current.length > 0 && (isOverItems || isOverBytes)) {
       chunks.push(current)
       current = []
       currentBytes = 0
@@ -96,8 +96,10 @@ export function schedulePersistWorkerResults(results: WorkerOutboundResult[]): v
   heapMetrics.resultBatchReceived(results.length, totalBytes)
   const queue = [...results]
 
-  resultPersistChain = resultPersistChain
-    .then(async () => {
+  const previousChain = resultPersistChain
+  resultPersistChain = (async () => {
+    try {
+      await previousChain
       while (queue.length > 0) {
         let response: null | WorkerOutboundResult = queue.shift()!
         if (!response) continue
@@ -145,10 +147,10 @@ export function schedulePersistWorkerResults(results: WorkerOutboundResult[]): v
               }
 
               if (isTerminal(nextItem)) {
-                const anyError = Object.values(nextItem.results).some(
+                const isAnyError = Object.values(nextItem.results).some(
                   (r) => r.status === STATUS_ERROR,
                 )
-                nextItem.status = anyError ? STATUS_ERROR : STATUS_SUCCESS
+                nextItem.status = isAnyError ? STATUS_ERROR : STATUS_SUCCESS
                 nextItem.progress = 100
               }
 
@@ -169,8 +171,8 @@ export function schedulePersistWorkerResults(results: WorkerOutboundResult[]): v
           }
         }
       }
-    })
-    .catch((error) => {
+    } catch (error) {
       console.error('result persist chain (unexpected)', error)
-    })
+    }
+  })()
 }

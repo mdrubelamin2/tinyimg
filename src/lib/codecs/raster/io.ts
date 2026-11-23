@@ -52,7 +52,7 @@ export async function toBase64(buffer: ArrayBuffer): Promise<string> {
     const reader = new FileReader()
     reader.addEventListener('load', () => {
       const dataUrl = reader.result as string
-      const base64 = dataUrl.split(',')[1]
+      const base64 = dataUrl.split(',', 2)[1]
       if (base64) resolve(base64)
       else reject(new Error('Failed to parse base64 from Data URL'))
     })
@@ -67,8 +67,7 @@ export function toErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'string') return error
   if (error instanceof Error) {
     const m = error.message?.trim()
-    if (m) return m
-    return error.name || fallback
+    return m || error.name || fallback
   }
   if (typeof error === 'number' || typeof error === 'boolean' || typeof error === 'bigint') {
     return String(error)
@@ -76,10 +75,10 @@ export function toErrorMessage(error: unknown, fallback: string): string {
   if (typeof error === 'object') {
     const o = error as Record<string, unknown>
     const msg = o['message']
-    const detail = o['detail']
-    const reason = o['reason']
     if (typeof msg === 'string' && msg.trim()) return msg.trim()
+    const detail = o['detail']
     if (typeof detail === 'string' && detail.trim()) return detail.trim()
+    const reason = o['reason']
     if (typeof reason === 'string' && reason.trim()) return reason.trim()
     try {
       const j = JSON.stringify(error)
@@ -92,6 +91,5 @@ export function toErrorMessage(error: unknown, fallback: string): string {
     }
   }
   const s = String(error)
-  if (s && s !== '[object Object]') return s
-  return fallback
+  return s && s !== '[object Object]' ? s : fallback
 }

@@ -48,8 +48,8 @@ function ResultChip({
   const onDownloadClick = (e: MouseEvent) => {
     e.preventDefault()
     const res = res$.peek()
-    const fileName = fileName$.peek() ?? ''
     if (res.status !== STATUS_SUCCESS || !res.payloadKey) return
+    const fileName = fileName$.peek() ?? ''
 
     const dot = fileName.lastIndexOf('.')
     const base = dot > 0 ? fileName.slice(0, Math.max(0, dot)) : fileName
@@ -65,10 +65,10 @@ function ResultChip({
         if (!res) return null
 
         const chipClassName = cn(
-          'flex shrink-0 items-center gap-1 p-2 rounded-xl border transition-colors duration-200 min-w-0',
+          'flex min-w-0 shrink-0 items-center gap-1 rounded-xl border p-2 transition-colors duration-200',
           res.status === STATUS_SUCCESS
-            ? 'bg-surface border-border shadow-sm hover:border-primary/50 hover:bg-primary/5 hover:shadow-md cursor-pointer'
-            : 'bg-muted/50 border-border opacity-60 cursor-default',
+            ? 'bg-surface border-border hover:border-primary/50 hover:bg-primary/5 cursor-pointer shadow-sm hover:shadow-md'
+            : 'bg-muted/50 border-border cursor-default opacity-60',
         )
 
         const chipTitle =

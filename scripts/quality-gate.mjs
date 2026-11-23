@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * 2026 perceptual quality gate for TinyPNG parity (raster → raster).
  * Two metrics: SSIM >= 0.98 (or per-file ssimMin) and PSNR >= 30 dB (or psnrMin).

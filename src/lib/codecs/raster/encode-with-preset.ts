@@ -14,10 +14,14 @@ export async function encodeRasterWithPreset(
   imageData: ImageData,
   format: AllRasterFormat,
   pTry: RasterEncodePreset,
-  disableSmallTransparentWebpFallback: boolean,
+  shouldDisableSmallTransparentWebpFallback: boolean,
   contentPreset?: ContentPreset,
 ): Promise<EncodeResult> {
-  const smallTransparent = isSmallAndTransparent(imageData.width, imageData.height, imageData.data)
+  const isSmallTransparent = isSmallAndTransparent(
+    imageData.width,
+    imageData.height,
+    imageData.data,
+  )
 
   switch (format) {
     case 'avif': {
@@ -31,22 +35,22 @@ export async function encodeRasterWithPreset(
       return encodeJpegWithPreset(imageData, pTry)
     }
     case 'png': {
-      return encodePngWithPreset(imageData, pTry, smallTransparent, contentPreset)
+      return encodePngWithPreset(imageData, pTry, isSmallTransparent, contentPreset)
     }
     case 'webp': {
       return encodeWebpWithPreset(
         imageData,
         pTry,
-        smallTransparent,
-        disableSmallTransparentWebpFallback,
+        isSmallTransparent,
+        shouldDisableSmallTransparentWebpFallback,
       )
     }
     default: {
       return encodeWebpWithPreset(
         imageData,
         pTry,
-        smallTransparent,
-        disableSmallTransparentWebpFallback,
+        isSmallTransparent,
+        shouldDisableSmallTransparentWebpFallback,
       )
     }
   }

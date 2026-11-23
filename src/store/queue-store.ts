@@ -71,8 +71,8 @@ export const isLargeFileInFlight$ = computed(() => {
   const inFlight = inFlightTasks$.get()
   const items = imageStore$.items
 
-  return Object.keys(inFlight).some((taskId) => {
-    if (!inFlight[taskId]) return false
+  return Object.entries(inFlight).some(([taskId, isInFlight]) => {
+    if (!isInFlight) return false
     const [itemId] = taskId.split(':') as [string]
     const item = items[itemId]?.peek()
     return (

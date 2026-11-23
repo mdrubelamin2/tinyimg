@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * SVG perceptual quality gate: rasterize original SVG at 2x, compare with optimized
  * output (wrapped SVG embed or raster). Uses resvg at 2× logical for reference.

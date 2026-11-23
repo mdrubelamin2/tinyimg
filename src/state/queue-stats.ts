@@ -36,6 +36,23 @@ export interface QueueStats {
   totalOutputCount: number
 }
 
+function areStatsEqual(a: QueueStats, b: QueueStats): boolean {
+  return (
+    a.savingsPercent === b.savingsPercent &&
+    a.allDone === b.allDone &&
+    a.successfulCount === b.successfulCount &&
+    a.hasFinishedItems === b.hasFinishedItems &&
+    a.processingCount === b.processingCount &&
+    a.doneCount === b.doneCount &&
+    a.itemCount === b.itemCount &&
+    a.estimatedOptimizedBytes === b.estimatedOptimizedBytes &&
+    a.estimatedSavingsLabel === b.estimatedSavingsLabel &&
+    a.allSuccessful === b.allSuccessful &&
+    a.totalOutputCount === b.totalOutputCount &&
+    a.successfulOutputCount === b.successfulOutputCount
+  )
+}
+
 function computeQueueStats(): QueueStats {
   const order = imageStore$.itemOrder.peek()
   const itemCount = order.length
@@ -70,28 +87,28 @@ function computeQueueStats(): QueueStats {
 
     for (const res of Object.values(item.results)) {
       totalOutputCount += 1
-      if (res.status === STATUS_SUCCESS && res.size && res.size > 0) {
-        totalOptimized += res.size
-        successfulOutputCount += 1
+      if (!(res.status === STATUS_SUCCESS && res.size && res.size > 0)) {
+        continue
       }
+
+      totalOptimized += res.size
+      successfulOutputCount += 1
     }
   }
 
   const savingsPercent =
-    totalOriginal > 0
-      ? totalOptimized === 0
-        ? '0'
-        : (((totalOriginal - totalOptimized) / totalOriginal) * 100).toFixed(1)
+    totalOptimized !== 0 && totalOriginal > 0
+      ? (((totalOriginal - totalOptimized) / totalOriginal) * 100).toFixed(1)
       : '0'
 
-  const allDone =
+  const isAllDone =
     itemCount > 0 &&
     order.every((id) => {
       const item = imageStore$.items[id]?.peek() as ImageItem | undefined
       return item?.status === STATUS_SUCCESS || item?.status === STATUS_ERROR
     })
 
-  const allSuccessful =
+  const isAllSuccessful =
     itemCount > 0 &&
     order.every((id) => {
       const item = imageStore$.items[id]?.peek() as ImageItem | undefined
@@ -104,8 +121,8 @@ function computeQueueStats(): QueueStats {
       : ''
 
   return {
-    allDone,
-    allSuccessful,
+    allDone: isAllDone,
+    allSuccessful: isAllSuccessful,
     doneCount: successfulCount,
     estimatedOptimizedBytes,
     estimatedSavingsLabel: estLabel,
@@ -122,25 +139,7 @@ function computeQueueStats(): QueueStats {
 function mimeForItem(item: ImageItem): string {
   if (item.mimeType) return item.mimeType
   const ext = item.originalFormat.toLowerCase()
-  if (ext === 'jpg') return 'image/jpeg'
-  return `image/${ext}`
-}
-
-function statsEqual(a: QueueStats, b: QueueStats): boolean {
-  return (
-    a.savingsPercent === b.savingsPercent &&
-    a.allDone === b.allDone &&
-    a.successfulCount === b.successfulCount &&
-    a.hasFinishedItems === b.hasFinishedItems &&
-    a.processingCount === b.processingCount &&
-    a.doneCount === b.doneCount &&
-    a.itemCount === b.itemCount &&
-    a.estimatedOptimizedBytes === b.estimatedOptimizedBytes &&
-    a.estimatedSavingsLabel === b.estimatedSavingsLabel &&
-    a.allSuccessful === b.allSuccessful &&
-    a.totalOutputCount === b.totalOutputCount &&
-    a.successfulOutputCount === b.successfulOutputCount
-  )
+  return ext === 'jpg' ? 'image/jpeg' : `image/${ext}`
 }
 
 /**
@@ -150,15 +149,15 @@ function statsEqual(a: QueueStats, b: QueueStats): boolean {
 export const queueStats$ = observable<QueueStats>(computeQueueStats())
 
 let rafId = 0
-let confettiFiredForAllSuccessful = false
+let isConfettiFiredForAllSuccessful = false
 
 function maybeFireAllSuccessfulConfetti(prev: QueueStats, next: QueueStats): void {
   if (!next.allSuccessful) {
-    confettiFiredForAllSuccessful = false
+    isConfettiFiredForAllSuccessful = false
     return
   }
-  if (prev.allSuccessful || confettiFiredForAllSuccessful) return
-  confettiFiredForAllSuccessful = true
+  if (isConfettiFiredForAllSuccessful || prev.allSuccessful) return
+  isConfettiFiredForAllSuccessful = true
 }
 
 function scheduleStatsFlush(): void {
@@ -167,7 +166,7 @@ function scheduleStatsFlush(): void {
     rafId = 0
     const next = computeQueueStats()
     const prev = queueStats$.peek()
-    if (statsEqual(prev, next)) return
+    if (areStatsEqual(prev, next)) return
     maybeFireAllSuccessfulConfetti(prev, next)
     batch(() => {
       queueStats$.set(next)
@@ -201,10 +200,12 @@ observe(() => {
   const order = imageStore$.itemOrder.get()
   for (const id of order) {
     const node = imageStore$.items[id]
-    if (node) {
-      node.status.get()
-      node.results.get()
+    if (!node) {
+      continue
     }
+
+    node.status.get()
+    node.results.get()
   }
   scheduleStatsFlush()
 })

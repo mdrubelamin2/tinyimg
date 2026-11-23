@@ -75,8 +75,8 @@ For a deep dive into architecture, state management, and worker orchestration, s
 ### Quick Start
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 Open `http://localhost:5174`.
@@ -85,17 +85,17 @@ Open `http://localhost:5174`.
 
 | Script                 | Description                            |
 | :--------------------- | :------------------------------------- |
-| `npm run build`        | Production build (`tsc` + Vite).       |
-| `npm run test`         | Run unit tests (Vitest).               |
-| `npm run test:e2e`     | Run Playwright smoke tests.            |
-| `npm run test:quality` | Run raster + SVG quality gates (SSIM). |
-| `npm run lint`         | ESLint + Prettier check.               |
-| `npm run knip`         | Find unused files/deps.                |
+| `bun run build`        | Production build (`tsc` + Vite).       |
+| `bun run test`         | Run unit tests (Vitest).               |
+| `bun run test:e2e`     | Run Playwright smoke tests.            |
+| `bun run test:quality` | Run raster + SVG quality gates (SSIM). |
+| `bun run lint`         | ESLint check.                          |
+| `bun run knip`         | Find unused files/deps.                |
 
 ### Creating a Pull Request
 
 1. **Branch**: Create a feature branch from `main`.
-2. **Quality**: Ensure `npm run test:full` passes (Unit + E2E + Quality Gates).
+2. **Quality**: Ensure `bun run test:full` passes (Unit + E2E + Quality Gates).
 3. **Commits**: Follow [Conventional Commits](https://www.conventionalcommits.org/).
 4. **Push**: Open PR against `main`. CI will verify linting, types, and quality gates.
 

@@ -51,13 +51,13 @@ function createItem(id: string, name: string): ImageItem {
   }
   const slots = buildOutputSlots(item, DEFAULT_GLOBAL_OPTIONS)
   for (const slot of slots) {
-    const lossless = shouldUseLosslessRasterEncode(
+    const isLossless = shouldUseLosslessRasterEncode(
       DEFAULT_GLOBAL_OPTIONS.losslessEncoding,
       slot.resizePreset,
     )
     item.results[slot.resultId] = {
       format: slot.format,
-      lossless,
+      lossless: isLossless,
       resultId: slot.resultId,
       status: STATUS_PENDING,
       variantLabel: slot.variantLabel,
@@ -84,10 +84,10 @@ function createTwoFormatItem(
   }
   const slots = buildOutputSlots(item, options)
   for (const slot of slots) {
-    const lossless = shouldUseLosslessRasterEncode(options.losslessEncoding, slot.resizePreset)
+    const isLossless = shouldUseLosslessRasterEncode(options.losslessEncoding, slot.resizePreset)
     item.results[slot.resultId] = {
       format: slot.format,
-      lossless,
+      lossless: isLossless,
       resultId: slot.resultId,
       status: STATUS_PENDING,
       variantLabel: slot.variantLabel,

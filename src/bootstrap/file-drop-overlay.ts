@@ -9,7 +9,7 @@ export function bumpFileDragDepth(delta: number): void {
   syncFileDragDepth(depth + delta)
 }
 
-export function getFileDropOverlayOpen(): boolean {
+export function isFileDropOverlayOpen(): boolean {
   return depth > 0
 }
 

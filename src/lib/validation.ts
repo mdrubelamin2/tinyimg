@@ -19,17 +19,17 @@ const FILE_HEADER_READ_LENGTH = 16
  * @param ext - Expected extension (e.g. 'png', 'jpg')
  * @returns true if file header matches the format
  */
-export async function checkMagicBytes(file: File, ext: string): Promise<boolean> {
+export async function hasValidMagicBytes(file: File, ext: string): Promise<boolean> {
   const buf = await file.slice(0, FILE_HEADER_READ_LENGTH).arrayBuffer()
-  return checkMagicBytesFromBuffer(new Uint8Array(buf), ext)
+  return hasMatchingMagicBytes(new Uint8Array(buf), ext)
 }
 
 /**
  * Check magic bytes from a buffer (e.g. unzipped file content).
  * Used when validating ZIP contents without a File object.
  */
-export function checkMagicBytesFromBufferExport(b: Uint8Array, ext: string): boolean {
-  return checkMagicBytesFromBuffer(b, ext)
+export function hasValidMagicBytesInBuffer(b: Uint8Array, ext: string): boolean {
+  return hasMatchingMagicBytes(b, ext)
 }
 
 /**
@@ -41,6 +41,11 @@ export function isHeicDecodeLikelySupported(): boolean {
   const ua = navigator.userAgent
   const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua)
   return isSafari
+}
+
+/** Check if ZIP file size is within limit. */
+export function isZipSizeValid(bytes: number): boolean {
+  return bytes <= MAX_ZIP_FILE_SIZE_BYTES
 }
 
 /**
@@ -58,45 +63,41 @@ export async function validateFile(
   if (file.size > MAX_FILE_SIZE_BYTES) {
     return { error: ERR_FILE_EXCEEDS_LIMIT, ok: false }
   }
-  const magicOk = await checkMagicBytes(file, ext)
-  if (!magicOk) {
-    return { error: ERR_INVALID_FILE, ok: false }
-  }
-  return { ok: true }
-}
-
-/** Check if ZIP file size is within limit. */
-export function validateZipSize(bytes: number): boolean {
-  return bytes <= MAX_ZIP_FILE_SIZE_BYTES
+  const isMagicOk = await hasValidMagicBytes(file, ext)
+  return !isMagicOk ? { error: ERR_INVALID_FILE, ok: false } : { ok: true }
 }
 
 /** Get MIME type for a filename; re-export for use in ZIP handling. */
 
 /** Magic-byte signatures for image formats (for buffer validation). */
-function checkMagicBytesFromBuffer(b: Uint8Array, ext: string): boolean {
-  const eq = (offset: number, arr: number[]) => arr.every((v, i) => b[offset + i] === v)
+function hasMatchingMagicBytes(b: Uint8Array, ext: string): boolean {
+  const isEqualAt = (offset: number, arr: number[]) => arr.every((v, i) => b[offset + i] === v)
   switch (ext) {
     case 'avif': {
-      return b.length >= 12 && eq(4, [0x66, 0x74, 0x79, 0x70])
+      return b.length >= 12 && isEqualAt(4, [0x66, 0x74, 0x79, 0x70])
     } // ftyp
     case 'heic':
     case 'heif': {
       return (
-        b.length >= 12 && eq(4, [0x66, 0x74, 0x79, 0x70]) // ftyp
+        b.length >= 12 && isEqualAt(4, [0x66, 0x74, 0x79, 0x70]) // ftyp
       )
     }
     case 'jpeg':
     case 'jpg': {
-      return b.length >= 3 && eq(0, [0xff, 0xd8, 0xff])
+      return b.length >= 3 && isEqualAt(0, [0xff, 0xd8, 0xff])
     }
     case 'png': {
-      return b.length >= 8 && eq(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+      return b.length >= 8 && isEqualAt(0, [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
     }
     case 'svg': {
       return b.length >= 2 && (b[0] === 0x3c || (b[0] === 0xef && b[1] === 0xbb && b[2] === 0xbf))
     }
     case 'webp': {
-      return b.length >= 12 && eq(0, [0x52, 0x49, 0x46, 0x46]) && eq(8, [0x57, 0x45, 0x42, 0x50])
+      return (
+        b.length >= 12 &&
+        isEqualAt(0, [0x52, 0x49, 0x46, 0x46]) &&
+        isEqualAt(8, [0x57, 0x45, 0x42, 0x50])
+      )
     }
     default: {
       return false

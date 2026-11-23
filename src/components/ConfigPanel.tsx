@@ -20,7 +20,7 @@ import {
   RESIZE_MAX_EDGE_MAX,
   SVG_INTERNAL_FORMATS,
 } from '@/constants'
-import { globalOptionsEqual } from '@/lib/global-options-equal'
+import { areGlobalOptionsEqual } from '@/lib/global-options-equal'
 import { cn } from '@/lib/utils'
 import { getImageStore } from '@/store/image-store'
 import { useSettingsStore } from '@/store/settings-store'
@@ -36,7 +36,7 @@ export function ConfigPanel() {
 
   const [draft, setDraft] = useState<GlobalOptions>({ ...options })
 
-  const hasChanges = !globalOptionsEqual(draft, options)
+  const hasChanges = !areGlobalOptionsEqual(draft, options)
 
   const updateDraft = <K extends keyof GlobalOptions>(key: K, value: GlobalOptions[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }))
@@ -76,7 +76,7 @@ export function ConfigPanel() {
     : Math.max(1, validPresetRows.length + (includeNativeSizeInCustom ? 1 : 0))
 
   const slotProductEstimate = formatCountEstimate * sizeCountEstimate
-  const showSlotExplosion =
+  const isShowSlotExplosion =
     !useOriginalSizes && slotProductEstimate >= OUTPUT_SLOT_EXPLOSION_WARN_THRESHOLD
 
   const updatePreset = (id: string, patch: Partial<OutputSizePreset>) => {
@@ -103,38 +103,38 @@ export function ConfigPanel() {
     )
   }
 
-  const addPreset = (width?: number, height?: number, maintainAspect = true) => {
+  const addPreset = (width = 800) => {
     updateDraft('customSizePresets', [
       ...customSizePresets,
       {
-        height: height ?? 0,
+        height: 0,
         id: newOutputSizePresetId(),
-        maintainAspect,
-        width: width ?? 800,
+        maintainAspect: true,
+        width,
       },
     ])
   }
 
   const toggleFormat = (f: string) => {
     const newFormats = formats.includes(f) ? formats.filter((x) => x !== f) : [...formats, f]
-    if (newFormats.length === 0 && !includeOriginalInCustom) return
+    if (!includeOriginalInCustom && newFormats.length === 0) return
     updateDraft('formats', newFormats)
   }
 
   const availableFormats = SVG_INTERNAL_FORMATS
-  const allFormatsSelected = formats.length === availableFormats.length
-  const someFormatsSelected = formats.length > 0
+  const isAllFormatsSelected = formats.length === availableFormats.length
+  const isSomeFormatsSelected = formats.length > 0
 
   const handleSelectAll = () => {
     updateDraft(
       'formats',
-      allFormatsSelected
+      isAllFormatsSelected
         ? includeOriginalInCustom
           ? []
           : [availableFormats[0]!]
         : [...availableFormats],
     )
-    if (!allFormatsSelected) {
+    if (!isAllFormatsSelected) {
       updateDraft('includeOriginalInCustom', true)
     }
   }
@@ -219,7 +219,7 @@ export function ConfigPanel() {
                 <Checkbox
                   aria-label='Select all output formats'
                   checked={
-                    allFormatsSelected ? true : someFormatsSelected ? 'indeterminate' : false
+                    isAllFormatsSelected ? true : isSomeFormatsSelected ? 'indeterminate' : false
                   }
                   id='select-all-formats'
                   onCheckedChange={handleSelectAll}
@@ -366,7 +366,7 @@ export function ConfigPanel() {
                 use your size list.
               </p>
 
-              {showSlotExplosion && (
+              {isShowSlotExplosion && (
                 <p className='rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[10px] leading-relaxed font-bold text-amber-600 dark:text-amber-400'>
                   Caution: This configuration will generate ~{slotProductEstimate} files per image.
                   Large batches may slow down your browser or use excessive memory.
@@ -400,7 +400,7 @@ export function ConfigPanel() {
                         updatePreset(row.id, { width: 0 })
                         return
                       }
-                      const v = Number.parseInt(raw, 10)
+                      const v = Math.trunc(Number(raw))
                       const width = Number.isFinite(v)
                         ? Math.min(RESIZE_MAX_EDGE_MAX, Math.max(0, v))
                         : 0
@@ -432,8 +432,8 @@ export function ConfigPanel() {
                         : 'border-border bg-muted text-muted-foreground hover:text-foreground',
                     )}
                     onClick={() => {
-                      const next = !row.maintainAspect
-                      if (next) {
+                      const isNext = !row.maintainAspect
+                      if (isNext) {
                         updatePreset(row.id, {
                           height: 0,
                           maintainAspect: true,
@@ -467,7 +467,7 @@ export function ConfigPanel() {
                         updatePreset(row.id, { height: 0 })
                         return
                       }
-                      const v = Number.parseInt(raw, 10)
+                      const v = Math.trunc(Number(raw))
                       const height = Number.isFinite(v)
                         ? Math.min(RESIZE_MAX_EDGE_MAX, Math.max(0, v))
                         : 0
@@ -516,7 +516,7 @@ export function ConfigPanel() {
                 <Button
                   className='text-[10px] font-bold'
                   key={w}
-                  onClick={() => addPreset(w, 0, true)}
+                  onClick={() => addPreset(w)}
                   size='sm'
                   type='button'
                   variant='secondary'

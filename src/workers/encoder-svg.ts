@@ -48,17 +48,17 @@ export class SvgEncoderStrategy implements EncoderStrategy {
       return {
         encodedBytes: bytes,
         isLossless: lossless,
-        label: `${format}`,
+        label: format,
         mimeType: mt,
       }
-    } else {
-      const res = await processSvg(buffer, svgPipelineOptionsFromWorker(options))
-      return {
-        encodedBytes: await res.blob.arrayBuffer(),
-        isLossless: true,
-        label: res.label,
-        mimeType: res.blob.type || 'image/svg+xml',
-      }
+    }
+
+    const res = await processSvg(buffer, svgPipelineOptionsFromWorker(options))
+    return {
+      encodedBytes: await res.blob.arrayBuffer(),
+      isLossless: true,
+      label: res.label,
+      mimeType: res.blob.type || 'image/svg+xml',
     }
   }
 }

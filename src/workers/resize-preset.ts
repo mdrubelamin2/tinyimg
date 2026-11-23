@@ -24,6 +24,5 @@ export function resolveResizeTarget(
     }
     return null
   }
-  if (pw < 1 || ph < 1) return null
-  return { height: ph, width: pw }
+  return pw < 1 || ph < 1 ? null : { height: ph, width: pw }
 }

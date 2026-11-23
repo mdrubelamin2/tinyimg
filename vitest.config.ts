@@ -12,6 +12,7 @@ export default defineConfig({
     exclude: ['src/tests/e2e/**'],
     globals: true,
     include: ['src/tests/**/*.test.ts'],
+    pool: 'threads',
     setupFiles: ['./src/tests/vitest-setup.ts'],
   },
 })

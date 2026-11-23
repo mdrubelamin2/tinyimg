@@ -15,7 +15,7 @@ export interface QueueTableRowProps extends HTMLAttributes<HTMLDivElement> {
 
 const QueueTableRow = memo(({ className, id, index, ref, ...rest }: QueueTableRowProps) => {
   const status = useValue(() => imageStore$.items[id]?.status.get())
-  const queued = status === STATUS_PENDING
+  const isQueued = status === STATUS_PENDING
 
   return (
     <div
@@ -23,7 +23,7 @@ const QueueTableRow = memo(({ className, id, index, ref, ...rest }: QueueTableRo
       className={cn(
         'grid grid-cols-[25%_15%_40%_20%]',
         'border-border/50 bg-surface/20 group hover:bg-muted/30 items-center border-b transition-opacity duration-200 last:border-0',
-        queued && 'opacity-60',
+        isQueued && 'opacity-60',
         className,
       )}
       data-index={index}

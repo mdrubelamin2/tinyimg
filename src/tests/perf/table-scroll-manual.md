@@ -5,7 +5,7 @@
 ### Setup
 
 1. Prepare 100+ test images (can use duplicates of the same small image)
-2. Start the dev server: `npm run dev`
+2. Start the dev server: `bun run dev`
 3. Open browser DevTools → Performance tab
 
 ### Test Steps

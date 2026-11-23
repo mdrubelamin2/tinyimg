@@ -16,11 +16,11 @@
 
 ## Testing
 
-- [ ] Tests pass locally (`npm run test`)
-- [ ] E2E tests pass (`npm run test:e2e`)
-- [ ] Quality gates pass (`npm run test:quality`)
-- [ ] Lint passes (`npm run lint`)
-- [ ] Typecheck passes (`npm run typecheck`)
+- [ ] Tests pass locally (`bun run test`)
+- [ ] E2E tests pass (`bun run test:e2e`)
+- [ ] Quality gates pass (`bun run test:quality`)
+- [ ] Lint passes (`bun run lint`)
+- [ ] Typecheck passes (`bun run typecheck`)
 
 ## Checklist
 

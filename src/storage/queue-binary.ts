@@ -109,8 +109,9 @@ async function createObjectUrlForStoredPayload(
     return URL.createObjectURL(f)
   }
   const ab = await storage.get(payloadKey)
-  if (!ab) return ''
-  return URL.createObjectURL(new Blob([ab], { type: mimeHint || 'application/octet-stream' }))
+  return !ab
+    ? ''
+    : URL.createObjectURL(new Blob([ab], { type: mimeHint || 'application/octet-stream' }))
 }
 
 function guessNameMime(item: ImageItem, itemId: string): { mime: string; name: string } {
@@ -136,6 +137,5 @@ async function loadSourceFileFromStorageOnly(
     })
   }
   const ab = await storage.get(key)
-  if (!ab) return null
-  return new File([ab], name, { type: mime })
+  return !ab ? null : new File([ab], name, { type: mime })
 }

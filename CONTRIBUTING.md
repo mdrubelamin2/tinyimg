@@ -4,15 +4,14 @@ Thanks for contributing to `TinyIMG`.
 
 ## Requirements
 
-- Node 20+
-- npm 10+
+- Bun 1.4+ (package manager)
 - Chromium dependencies for Playwright (handled in CI)
 
 ## Setup
 
 ```bash
-npm install
-npm run dev
+bun install
+bun run dev
 ```
 
 ## Development standards
@@ -73,28 +72,28 @@ Closes #123
 
 Before committing, ensure:
 
-- All linting passes (`npm run lint`)
-- Type checking passes (`npm run typecheck`)
-- Tests pass (`npm run test`)
+- All linting passes (`bun run lint`)
+- Type checking passes (`bun run typecheck`)
+- Tests pass (`bun run test`)
 
 These checks run automatically via Husky hooks.
 
 ## Quality gates (must pass before PR)
 
 ```bash
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-npm run test:e2e
-npm run test:quality
+bun run lint
+bun run typecheck
+bun run test
+bun run build
+bun run test:e2e
+bun run test:quality
 ```
 
 ## Testing policy
 
 - Unit tests: `src/tests/*.test.ts` (Vitest)
 - E2E smoke: `src/tests/e2e/basic.spec.ts`
-- Benchmark E2E (optional for large changes): `npm run test:e2e:benchmark`
+- Benchmark E2E (optional for large changes): `bun run test:e2e:benchmark`
 - Quality gates compare optimized outputs against baselines in `test-images/`.
 
 ## PR checklist

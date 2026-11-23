@@ -82,16 +82,16 @@ export function resetItemResultsForOptions(
   for (const newSlot of newSlots) {
     const oldResult = item.results[newSlot.resultId]
 
-    const resetEncode = (() => {
-      if (oldResult?.status !== STATUS_SUCCESS) return true
+    const isResetEncode = (() => {
       return (
+        oldResult?.status !== STATUS_SUCCESS ||
         oldResult.lossless !==
-        shouldUseLosslessRasterEncode(options.losslessEncoding, newSlot.resizePreset)
+          shouldUseLosslessRasterEncode(options.losslessEncoding, newSlot.resizePreset)
       )
     })()
     if (
       oldResult &&
-      !resetEncode &&
+      !isResetEncode &&
       (oldResult.status === STATUS_SUCCESS || oldResult.status === STATUS_PROCESSING)
     ) {
       // Keep SUCCESS result if it still exists in new slots
@@ -117,14 +117,16 @@ export function resetItemResultsForOptions(
 
   // Identify old results that are no longer in the new configuration
   for (const resultId in item.results) {
-    if (!newSlotsByResultId.has(resultId)) {
-      const oldResult = item.results[resultId]
-      if (oldResult?.status === STATUS_PROCESSING) {
-        // Cancel in-flight tasks that are no longer needed
-        resultIdsToCancel.push(resultId)
-      } else {
-        revokeResultUrls({ results: { [resultId]: oldResult } } as ImageItem)
-      }
+    if (newSlotsByResultId.has(resultId)) {
+      continue
+    }
+
+    const oldResult = item.results[resultId]
+    if (oldResult?.status === STATUS_PROCESSING) {
+      // Cancel in-flight tasks that are no longer needed
+      resultIdsToCancel.push(resultId)
+    } else {
+      revokeResultUrls({ results: { [resultId]: oldResult } } as ImageItem)
     }
   }
 

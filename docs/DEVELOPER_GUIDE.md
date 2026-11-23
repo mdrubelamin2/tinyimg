@@ -128,4 +128,4 @@ Playwright runs automated benchmarks in `src/tests/e2e/benchmarking.spec.ts`, me
 2. Register the codec in `src/lib/codecs/`.
 3. Update `src/workers/optimizer-wasm.ts` to include the new encoder/decoder.
 4. Add the output format to `src/constants/formats.ts`.
-5. Run `npm run test:quality` to verify the new codec's fidelity.
+5. Run `bun run test:quality` to verify the new codec's fidelity.

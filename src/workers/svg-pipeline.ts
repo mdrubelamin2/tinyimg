@@ -91,7 +91,7 @@ export function computeEffectiveDisplayDpr(
   logicalH: number,
   requestedDpr: number,
 ): number {
-  let dpr = Math.round(Number(requestedDpr))
+  let dpr = Math.round(requestedDpr)
   if (!Number.isFinite(dpr) || dpr < SVG_DISPLAY_DPR_MIN) {
     dpr = SVG_DISPLAY_DPR_MIN
   }
@@ -106,11 +106,8 @@ export function computeEffectiveDisplayDpr(
     if (pw * ph <= MAX_PIXELS) break
     dpr -= 1
   }
-  if (dpr < SVG_DISPLAY_DPR_MIN) {
-    // Integer DPRs 1..3 cannot fit; use uniform scale so phys pixels stay within MAX_PIXELS
-    return Math.sqrt(MAX_PIXELS / (bw * bh))
-  }
-  return dpr
+  // Integer DPRs 1..3 cannot fit; use uniform scale so phys pixels stay within MAX_PIXELS
+  return dpr < SVG_DISPLAY_DPR_MIN ? Math.sqrt(MAX_PIXELS / (bw * bh)) : dpr
 }
 
 export function computeInternalRenderSize(
@@ -182,7 +179,7 @@ export async function processSvg(
     }
   }
 
-  const raster = await buildSvgRaster(optimizedSvg, 0, 0, options)
+  const raster = await buildSvgRaster(optimizedSvg, options)
   const width = raster.naturalWidth!
   const height = raster.naturalHeight!
 
@@ -194,8 +191,7 @@ export async function processSvg(
     'post-raster',
   )
 
-  const { svgInternalFormat } = options
-  const internalFormat = svgInternalFormat ?? 'webp'
+  const { svgInternalFormat: internalFormat = 'webp' } = options
   const mimeType = mimeByFormat(internalFormat)
   // JXL is not yet supported in SVG internal encode — fall back to webp
   const encodeFormat = isSvgRasterFormat(internalFormat) ? internalFormat : ('webp' as const)
@@ -226,7 +222,7 @@ export async function rasterizeSvgFileToImageData(
 }> {
   const text = new TextDecoder().decode(buffer)
 
-  const raster = await buildSvgRaster(text, 0, 0, options)
+  const raster = await buildSvgRaster(text, options)
   assertDimensions(
     raster.imageData.width,
     raster.imageData.height,
@@ -271,7 +267,7 @@ export async function rasterizeSvgToFormat(
 
   return {
     blob: new Blob([bytes], { type: mimeType }),
-    label: `${format}`,
+    label: format,
   }
 }
 
@@ -291,12 +287,10 @@ function assertDimensions(
 
 async function buildSvgRaster(
   svgText: string,
-  logicalW: number,
-  logicalH: number,
   pipeline: SvgPipelineOptions,
 ): Promise<SvgRasterizeResult> {
-  let naturalWidth = logicalW
-  let naturalHeight = logicalH
+  let naturalWidth = 0
+  let naturalHeight = 0
 
   await ensureResvg()
   const meta = new Resvg(svgText)

@@ -67,10 +67,12 @@ const mergeChunkToStore = (chunk: CollectIntakeEntry[]) => {
 
     for (const ent of chunk) {
       imageStore$.items[ent.item.id]!.set(ent.item)
-      if (!orderSet.has(ent.item.id)) {
-        order.push(ent.item.id)
-        orderSet.add(ent.item.id)
+      if (orderSet.has(ent.item.id)) {
+        continue
       }
+
+      order.push(ent.item.id)
+      orderSet.add(ent.item.id)
     }
     imageStore$.itemOrder.set(order)
 

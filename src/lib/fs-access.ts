@@ -63,15 +63,13 @@ export async function openFilesWithNfsa(options: {
   const { showOpenFilePicker } = await nfsa()
   const payload = {
     multiple: options.multiple ?? true,
-    ...(options.excludeAcceptAllOption === undefined
-      ? {}
-      : { excludeAcceptAllOption: options.excludeAcceptAllOption }),
-    ...(options.types === undefined
-      ? {}
-      : {
-          accepts: w3cTypesToNfsaAccepts(options.types),
-          types: options.types,
-        }),
+    ...(options.excludeAcceptAllOption !== undefined && {
+      excludeAcceptAllOption: options.excludeAcceptAllOption,
+    }),
+    ...(options.types !== undefined && {
+      accepts: w3cTypesToNfsaAccepts(options.types),
+      types: options.types,
+    }),
   } as Parameters<typeof showOpenFilePicker>[0]
   return showOpenFilePicker(payload)
 }

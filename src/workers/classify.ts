@@ -56,9 +56,9 @@ export function classifyContent(imageData: ImageData): ContentPreset {
       const p = hist[i]! / sampled
       if (p > 0) entropy -= p * Math.log2(p)
     }
-    if (uniqueColors < GRAPHIC_COLOR_THRESHOLD && entropy < GRAPHIC_ENTROPY_THRESHOLD)
-      return 'graphic'
-    return 'photo'
+    return uniqueColors < GRAPHIC_COLOR_THRESHOLD && entropy < GRAPHIC_ENTROPY_THRESHOLD
+      ? 'graphic'
+      : 'photo'
   } catch {
     return 'photo'
   }

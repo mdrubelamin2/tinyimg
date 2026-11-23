@@ -13,6 +13,7 @@ assignees: ''
 ## To Reproduce
 
 Steps to reproduce the behavior:
+
 1. Go to '...'
 2. Click on '...'
 3. Scroll down to '...'
@@ -31,7 +32,7 @@ Steps to reproduce the behavior:
 - OS: [e.g., macOS, Windows, Linux]
 - Browser: [e.g., Chrome, Safari]
 - Node version: [e.g., 20.x]
-- npm version: [e.g., 10.x]
+- Bun version: [e.g., 1.4.x]
 
 ## Additional Context
 

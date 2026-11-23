@@ -14,8 +14,8 @@ export const Dropzone = () => {
   const options = useSettingsStore((state) => state.options)
   const addFiles = getImageStore().addFiles
 
-  const intakeBusy = useValue(() => intake$.active.get())
-  const dropDisabled = intakeBusy
+  const isIntakeBusy = useValue(() => intake$.active.get())
+  const isDropDisabled = isIntakeBusy
 
   const openNativeFilePicker = () => {
     fileInputRef.current?.click()
@@ -84,9 +84,9 @@ export const Dropzone = () => {
           isDragging
             ? 'border-primary bg-primary/5 scale-[1.01]'
             : 'border-border/70 hover:border-primary/60 hover:bg-primary/[0.03] shadow-xl',
-          dropDisabled && 'pointer-events-none cursor-wait opacity-80',
+          isDropDisabled && 'pointer-events-none cursor-wait opacity-80',
         )}
-        disabled={dropDisabled}
+        disabled={isDropDisabled}
         onClick={openFileDialog}
         onDragLeave={handleDragLeave}
         onDragOver={handleDragOver}
@@ -95,7 +95,7 @@ export const Dropzone = () => {
       >
         <div className='pointer-events-none relative flex flex-col items-center space-y-6 text-center'>
           <div className='bg-primary/5 text-primary rounded-2xl p-5 shadow-sm transition-transform duration-200 group-hover:scale-105 md:p-6'>
-            {dropDisabled ? (
+            {isDropDisabled ? (
               <Loader2
                 className='animate-spin md:h-11 md:w-11'
                 size={36}
@@ -110,7 +110,7 @@ export const Dropzone = () => {
             )}
           </div>
           <h3 className='text-foreground text-2xl font-bold tracking-tight md:text-3xl'>
-            {dropDisabled ? 'Adding to queue…' : 'Drop images or folders here'}
+            {isDropDisabled ? 'Adding to queue…' : 'Drop images or folders here'}
           </h3>
           <p className='text-muted-foreground max-w-md text-sm leading-relaxed font-medium'>
             Supports PNG, JPG, WebP, AVIF, SVG, HEIC, and more. Paste directly or drag entire
@@ -123,10 +123,10 @@ export const Dropzone = () => {
             <span
               className={cn(
                 'bg-primary h-1.5 w-1.5 rounded-full',
-                !dropDisabled && 'animate-pulse-subtle',
+                !isDropDisabled && 'animate-pulse-subtle',
               )}
             />
-            {dropDisabled ? 'Processing' : 'Click to browse'}
+            {isDropDisabled ? 'Processing' : 'Click to browse'}
           </div>
         </div>
 

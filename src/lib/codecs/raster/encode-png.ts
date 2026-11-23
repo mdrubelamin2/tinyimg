@@ -26,14 +26,14 @@ export async function encodePngLossless(imageData: ImageData): Promise<EncodeRes
 export async function encodePngWithPreset(
   imageData: ImageData,
   pTry: RasterEncodePreset,
-  smallTransparent: boolean,
+  isSmallTransparent: boolean,
   contentPreset?: ContentPreset,
 ): Promise<EncodeResult> {
-  const useMildQuant =
-    smallTransparent &&
+  const isUseMildQuant =
+    isSmallTransparent &&
     (contentPreset === 'photo' || (contentPreset === undefined && pTry === PRESETS.photo))
-  const qMin = useMildQuant ? PNG_MILD_QUANT_MIN : pTry.png.quantMin
-  const qMax = useMildQuant ? PNG_MILD_QUANT_MAX : pTry.png.quantMax
+  const qMin = isUseMildQuant ? PNG_MILD_QUANT_MIN : pTry.png.quantMin
+  const qMax = isUseMildQuant ? PNG_MILD_QUANT_MAX : pTry.png.quantMax
 
   try {
     const data = await encodePngQuantized(imageData, pTry, qMin, qMax)

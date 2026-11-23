@@ -26,7 +26,7 @@ export default defineConfig([
       reactRefresh.configs.vite,
       jsxA11y.flatConfigs.recommended,
       perfectionist.configs['recommended-natural'],
-      unicorn.configs['flat/recommended'],
+      'unicorn/recommended',
     ],
     files: ['**/*.{ts,tsx,js,jsx}'],
     languageOptions: {
@@ -46,6 +46,7 @@ export default defineConfig([
     },
     plugins: {
       ...reactCompilerRecommended.plugins,
+      unicorn,
     },
     rules: {
       ...reactCompilerRecommended.rules,
@@ -57,6 +58,11 @@ export default defineConfig([
       'no-console': ['warn', { allow: ['warn', 'error', 'info'] }],
       'react/prop-types': 'off',
       'react/react-in-jsx-scope': 'off',
+      'unicorn/consistent-boolean-name': [
+        'error',
+        { ignore: ['^use[A-Z]', '^requestPersistence$', '\\$$'] },
+      ],
+      'unicorn/consistent-class-member-order': 'off',
       'unicorn/consistent-function-scoping': 'off',
       'unicorn/explicit-length-check': 'off',
       'unicorn/filename-case': [
@@ -69,22 +75,30 @@ export default defineConfig([
         },
       ],
       'unicorn/import-style': 'off',
+      'unicorn/name-replacements': 'off',
       'unicorn/no-array-callback-reference': 'off',
       'unicorn/no-array-for-each': 'off',
       'unicorn/no-array-sort': 'off',
+      'unicorn/no-asterisk-prefix-in-documentation-comments': 'off',
+      'unicorn/no-global-object-property-assignment': 'off',
       'unicorn/no-negated-condition': 'off',
       'unicorn/no-new-array': 'off',
       'unicorn/no-null': 'off', // Legend State and other libs use null
+      'unicorn/no-top-level-assignment-in-function': 'off',
+      'unicorn/no-unnecessary-global-this': 'off',
       'unicorn/no-useless-undefined': 'off',
       'unicorn/prefer-add-event-listener': 'off',
+      'unicorn/prefer-array-from-async': 'off',
       'unicorn/prefer-dom-node-text-content': 'off',
+      'unicorn/prefer-https': 'off',
       'unicorn/prefer-module': 'off',
       'unicorn/prefer-top-level-await': 'off',
       'unicorn/prevent-abbreviations': 'off',
+      'unicorn/single-line-block-comment-style': 'off',
     },
     settings: {
       react: {
-        version: 'detect',
+        version: '19.3',
       },
     },
   },

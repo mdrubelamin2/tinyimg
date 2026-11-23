@@ -36,10 +36,10 @@ export async function encodeJpegWithPreset(
     trellis_multipass: pTry.jpeg.trellis_multipass,
     trellis_opt_table: pTry.jpeg.trellis_opt_table,
     trellis_opt_zero: pTry.jpeg.trellis_opt_zero,
-    ...(pTry.jpeg.separate_chroma_quality == null
-      ? {}
-      : { separate_chroma_quality: pTry.jpeg.separate_chroma_quality }),
-    ...(pTry.jpeg.chroma_quality == null ? {} : { chroma_quality: pTry.jpeg.chroma_quality }),
+    ...(pTry.jpeg.separate_chroma_quality != null && {
+      separate_chroma_quality: pTry.jpeg.separate_chroma_quality,
+    }),
+    ...(pTry.jpeg.chroma_quality != null && { chroma_quality: pTry.jpeg.chroma_quality }),
   })
   return { data, lossless: false }
 }

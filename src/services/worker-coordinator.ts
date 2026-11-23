@@ -23,17 +23,19 @@ import { schedulePersistWorkerResults } from './storage-sync'
 let pool: null | WorkerPool = null
 const responseBuffer: WorkerOutbound[] = []
 const errorBuffer: (null | Task)[] = []
-let flushScheduled = false
+let isFlushScheduled = false
 let isScheduling = false
 
 export function applyWorkerError(task: null | Task): void {
   errorBuffer.push(task)
-  if (!flushScheduled) {
-    flushScheduled = true
-    requestAnimationFrame(() => {
-      batchApplyResults()
-    })
+  if (isFlushScheduled) {
+    return
   }
+
+  isFlushScheduled = true
+  requestAnimationFrame(() => {
+    batchApplyResults()
+  })
 }
 
 export function applyWorkerResult(response: WorkerOutbound): void {
@@ -66,12 +68,14 @@ export function applyWorkerResult(response: WorkerOutbound): void {
   }
 
   responseBuffer.push(response)
-  if (!flushScheduled) {
-    flushScheduled = true
-    requestAnimationFrame(() => {
-      batchApplyResults()
-    })
+  if (isFlushScheduled) {
+    return
   }
+
+  isFlushScheduled = true
+  requestAnimationFrame(() => {
+    batchApplyResults()
+  })
 }
 
 export function batchApplyResults(): void {
@@ -79,44 +83,46 @@ export function batchApplyResults(): void {
   const errors = [...errorBuffer]
   responseBuffer.length = 0
   errorBuffer.length = 0
-  flushScheduled = false
+  isFlushScheduled = false
 
   if (responses.length === 0 && errors.length === 0) return
 
   batch(() => {
     for (const response of responses) {
-      if (response.type === 'ERROR') {
-        const item = imageStore$.items[response.id]?.peek()
-        if (!item) continue
+      if (response.type !== 'ERROR') {
+        continue
+      }
 
-        const rid = response.resultId
-        const prev = item.results[rid]
-        const nextItem = { ...item }
-        const merged: ImageResult = {
-          ...(prev ?? {
-            format: response.format,
-            resultId: rid,
-            status: STATUS_PROCESSING,
-            variantLabel: '',
-          }),
-          error: response.error,
+      const item = imageStore$.items[response.id]?.peek()
+      if (!item) continue
+
+      const rid = response.resultId
+      const prev = item.results[rid]
+      const nextItem = { ...item }
+      const merged: ImageResult = {
+        ...(prev ?? {
           format: response.format,
           resultId: rid,
-          status: STATUS_ERROR,
-        }
-        nextItem.results = {
-          ...item.results,
-          [rid]: merged,
-        }
-
-        if (isTerminal(nextItem)) {
-          nextItem.status = STATUS_ERROR
-          nextItem.progress = 100
-        }
-
-        imageStore$.items[response.id]!.set(nextItem)
-        inFlightTasks$[`${response.id}:${rid}`]?.delete()
+          status: STATUS_PROCESSING,
+          variantLabel: '',
+        }),
+        error: response.error,
+        format: response.format,
+        resultId: rid,
+        status: STATUS_ERROR,
       }
+      nextItem.results = {
+        ...item.results,
+        [rid]: merged,
+      }
+
+      if (isTerminal(nextItem)) {
+        nextItem.status = STATUS_ERROR
+        nextItem.progress = 100
+      }
+
+      imageStore$.items[response.id]!.set(nextItem)
+      inFlightTasks$[`${response.id}:${rid}`]?.delete()
     }
 
     for (const task of errors) {
@@ -156,10 +162,12 @@ export function batchApplyResults(): void {
 }
 
 export async function destroyPool() {
-  if (pool) {
-    await pool.destroy()
-    pool = null
+  if (!pool) {
+    return
   }
+
+  await pool.destroy()
+  pool = null
 }
 
 export function getPool(): WorkerPool {
@@ -318,8 +326,8 @@ function dispatchRowToPool(
 }
 
 function isTerminal(item: ImageItem): boolean {
-  return !Object.values(item.results).some(
-    (r) => r.status === 'processing' || r.status === 'pending',
+  return Object.values(item.results).every(
+    (r) => !(r.status === 'processing' || r.status === 'pending'),
   )
 }
 
@@ -331,7 +339,7 @@ observe(() => {
   const isLargeBusy = isLargeFileInFlight$.get()
   const isIntakeActive = intake$.active.get()
 
-  if (pending && pending.length > 0 && inFlightCount < limit && !isLargeBusy && !isIntakeActive) {
+  if (!isLargeBusy && !isIntakeActive && pending && pending.length > 0 && inFlightCount < limit) {
     void processNextAsync(useSettingsStore.getState().options)
   }
 })

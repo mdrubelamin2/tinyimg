@@ -25,7 +25,7 @@ let proxy: Comlink.Remote<ThumbnailAPI> | null = null
 let workerPreload: null | Promise<void> = null
 const queue: QueueEntry[] = []
 const queuedId = new Set<string>()
-let busy = false
+let isBusy = false
 
 export function cancelThumbnail(id: string): void {
   thumbnailCacheRevoke(id)
@@ -43,7 +43,7 @@ export function destroyThumbnailWorker(): void {
   workerPreload = null
   queue.length = 0
   queuedId.clear()
-  busy = false
+  isBusy = false
 }
 
 export function enqueueThumbnail(id: string, file: File): void {
@@ -57,7 +57,7 @@ export function enqueueThumbnails(ids: readonly string[]): void {
   void (async () => {
     for (const id of ids) {
       if (!imageStore$.items[id]?.peek()) continue
-      let file: File | null = null
+      let file: File | null
       try {
         file = await resolveOriginalSourceFile(id, imageStore$.items[id]!.peek()!)
       } catch {
@@ -71,7 +71,7 @@ export function enqueueThumbnails(ids: readonly string[]): void {
 
 export function preloadThumbnailWorker(): Promise<void> {
   if (!workerPreload) {
-    workerPreload = ensureWorker().then(() => {})
+    workerPreload = preloadWorker()
   }
   return workerPreload
 }
@@ -99,11 +99,15 @@ async function ensureWorker(): Promise<Comlink.Remote<ThumbnailAPI>> {
   return proxy
 }
 
+async function preloadWorker(): Promise<void> {
+  await ensureWorker()
+}
+
 async function pump(): Promise<void> {
-  if (busy) return
+  if (isBusy) return
   const next = queue.shift()
   if (!next) return
-  busy = true
+  isBusy = true
   queuedId.delete(next.id)
 
   try {
@@ -114,8 +118,8 @@ async function pump(): Promise<void> {
       const urlStr = URL.createObjectURL(data.blob)
       thumbnailCacheSet(data.id, urlStr)
 
-      const stillCached = thumbnailCachePeek(data.id) === urlStr
-      if (stillCached) {
+      const isStillCached = thumbnailCachePeek(data.id) === urlStr
+      if (isStillCached) {
         const item = imageStore$.items[data.id]?.peek() as ImageItem | undefined
         if (item) {
           const prev = item.previewUrl
@@ -138,7 +142,7 @@ async function pump(): Promise<void> {
   } catch (error) {
     console.error('Thumbnail generation failed', error)
   } finally {
-    busy = false
+    isBusy = false
     void pump()
   }
 }

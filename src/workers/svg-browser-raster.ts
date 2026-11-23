@@ -142,7 +142,7 @@ function injectSvgDimensionsStringFallback(svgText: string, width: number, heigh
   }
   const prefix = trimmed.slice(0, idx)
   const afterSvg = trimmed.slice(idx + 4)
-  const leadingWs = afterSvg.match(/^\s*/)?.[0] ?? ''
+  const leadingWs = /^\s*/.exec(afterSvg)?.[0] ?? ''
   let attrs = afterSvg.slice(leadingWs.length)
   attrs = attrs.replaceAll(/\bwidth\s*=\s*["'][^"']*["']\s*/gi, '')
   attrs = attrs.replaceAll(/\bheight\s*=\s*["'][^"']*["']\s*/gi, '')

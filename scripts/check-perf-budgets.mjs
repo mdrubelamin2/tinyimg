@@ -1,7 +1,7 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 /**
  * Compare gzip sizes of dist/assets/*.js against scripts/perf-budgets.json.
- * Run after: npm run build
+ * Run after: bun run build
  */
 import { gzipSync } from 'node:zlib'
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
@@ -13,7 +13,7 @@ const root = join(__dirname, '..')
 const distAssets = join(root, 'dist', 'assets')
 
 if (!existsSync(distAssets)) {
-  console.error('dist/assets not found. Run npm run build first.')
+  console.error('dist/assets not found. Run bun run build first.')
   process.exit(1)
 }
 

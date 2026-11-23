@@ -29,15 +29,9 @@ export async function encodeBitmapRasterForOutput(
   },
 ): Promise<EncodeResult> {
   const fmt = (effectiveFormat === 'svg' ? 'webp' : effectiveFormat) as AllRasterFormat
-  if (shouldUseLosslessRasterEncode(params.losslessEncoding, params.resizePreset)) {
-    return encodeLossless(imageData, fmt)
-  }
-  return encodeRasterWithFallback(
-    imageData,
-    effectiveFormat,
-    params.preset,
-    params.boostedByContent,
-  )
+  return shouldUseLosslessRasterEncode(params.losslessEncoding, params.resizePreset)
+    ? encodeLossless(imageData, fmt)
+    : encodeRasterWithFallback(imageData, effectiveFormat, params.preset, params.boostedByContent)
 }
 
 export async function encodeSvgRasterForOutput(

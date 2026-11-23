@@ -34,15 +34,18 @@ void (async () => {
       globalThis.location.reload()
     })
 
-    navigator.serviceWorker
-      .register(swUrl, { type: 'module', updateViaCache: 'none' })
-      .then((registration) => {
+    void (async () => {
+      try {
+        const registration = await navigator.serviceWorker.register(swUrl, {
+          type: 'module',
+          updateViaCache: 'none',
+        })
         console.info('Service Worker registered!', registration)
         void registration.update()
-      })
-      .catch((error) => {
+      } catch (error) {
         console.error('Service Worker registration failed:', error)
-      })
+      }
+    })()
   }
 
   applyThemeFromStorage()

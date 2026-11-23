@@ -5,8 +5,8 @@ import { cn } from '@/lib/utils'
 
 /** Full-viewport hint while dragging files over the document (pointer-events none so drops reach targets). */
 export function FileDropOverlay() {
-  const fileDropOverlayOpen = useFileDropOverlayOpen()
-  if (!fileDropOverlayOpen) return null
+  const isFileDropOverlayOpen = useFileDropOverlayOpen()
+  if (!isFileDropOverlayOpen) return null
 
   return (
     <div

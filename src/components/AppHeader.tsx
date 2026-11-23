@@ -2,9 +2,10 @@
  * App header: logo, title, theme toggle, GitHub link.
  */
 
-import { Github, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 
 import { ThemeToggle } from './layout/ThemeToggle'
+import { GithubIcon } from './ui/github-icon'
 
 const GITHUB_URL = 'https://github.com/mdrubelamin2/tinyimg.git'
 
@@ -36,7 +37,7 @@ export function AppHeader() {
           rel='noreferrer'
           target='_blank'
         >
-          <Github
+          <GithubIcon
             className='transition-transform group-hover:scale-110'
             size={18}
           />

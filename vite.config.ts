@@ -4,15 +4,15 @@ import path from 'node:path'
 import { visualizer } from 'rollup-plugin-visualizer'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
-import topLevelAwait from 'vite-plugin-top-level-await'
 import wasm from 'vite-plugin-wasm'
 
-const analyze = process.env.ANALYZE === 'true'
+const isAnalyze = process.env.ANALYZE === 'true'
 const isCI = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true'
-const PORT = Number.parseInt(process.env.PORT || '5173', 10)
+const PORT = Number(process.env.PORT || '5173')
 
 // Dynamic import for mkcert to avoid binary download side-effects in CI
-const mkcertPlugin = !isCI ? await import('vite-plugin-mkcert').then((m) => m.default()) : null
+const mkcertModule = isCI ? null : await import('vite-plugin-mkcert')
+const mkcertPlugin = mkcertModule?.default() ?? null
 
 /** COOP + COEP — cross-origin isolation (SharedArrayBuffer / WASM); keep in sync with `public/_headers`. */
 const crossOriginIsolationHeaders = {
@@ -48,6 +48,7 @@ export default defineConfig({
         },
       },
     },
+    target: 'es2022',
   },
   define: {
     __BUILD_TIME__: JSON.stringify(new Date().toISOString()),
@@ -58,7 +59,6 @@ export default defineConfig({
   plugins: [
     ...(mkcertPlugin ? [mkcertPlugin] : []),
     wasm(),
-    topLevelAwait(),
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (react as any)({
       babel: {
@@ -72,7 +72,7 @@ export default defineConfig({
     tailwindcss(),
     {
       configureServer(server) {
-        server.middlewares.use((_req, res, next) => {
+        server.middlewares.use((_request, res, next) => {
           for (const [key, value] of Object.entries(crossOriginIsolationHeaders)) {
             res.setHeader(key, value)
           }
@@ -116,7 +116,7 @@ export default defineConfig({
       srcDir: 'src',
       strategies: 'injectManifest',
     }),
-    ...(analyze
+    ...(isAnalyze
       ? [
           visualizer({
             brotliSize: true,
@@ -145,6 +145,6 @@ export default defineConfig({
   },
   worker: {
     format: 'es',
-    plugins: () => [wasm(), topLevelAwait()],
+    plugins: () => [wasm()],
   },
 })

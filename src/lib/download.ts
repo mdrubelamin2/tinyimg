@@ -8,7 +8,7 @@ import {
   deleteOutputPayloadKey,
 } from '@/storage/queue-binary'
 
-import type { ImageItem, ImageResult } from './queue/types'
+import type { ImageItem } from './queue/types'
 
 export async function buildAndDownloadZip(items: ImageItem[]): Promise<void> {
   if (!navigator.serviceWorker || !navigator.serviceWorker.controller) {
@@ -39,21 +39,23 @@ export async function buildAndDownloadZip(items: ImageItem[]): Promise<void> {
     const results = Object.values(item.results)
 
     for (const result of results) {
-      if (result.status === STATUS_SUCCESS && result.payloadKey) {
-        const dot = item.fileName.lastIndexOf('.')
-        const baseName = dot > 0 ? item.fileName.slice(0, Math.max(0, dot)) : item.fileName
-        const ext = result.format === 'jpeg' ? 'jpg' : result.format
-        const fullName = buildOptimizedDownloadFilename(baseName, result)
-        const zipStem = fullName.replace(/^tinyimg-/, '').replace(/\.[^.]+$/, '')
-        const path = uniqueZipPath(zipStem, ext)
-
-        const exists = await storage.has(result.payloadKey)
-        if (!exists) {
-          console.warn(`[Main] ⚠️ PayloadKey not found in storage: ${result.payloadKey}`)
-        }
-
-        manifest.push({ path, payloadKey: result.payloadKey })
+      if (!(result.status === STATUS_SUCCESS && result.payloadKey)) {
+        continue
       }
+
+      const dot = item.fileName.lastIndexOf('.')
+      const baseName = dot > 0 ? item.fileName.slice(0, Math.max(0, dot)) : item.fileName
+      const ext = result.format === 'jpeg' ? 'jpg' : result.format
+      const fullName = buildOptimizedDownloadFilename(baseName, result)
+      const zipStem = fullName.replace(/^tinyimg-/, '').replace(/\.[^.]+$/, '')
+      const path = uniqueZipPath(zipStem, ext)
+
+      const isExists = await storage.has(result.payloadKey)
+      if (!isExists) {
+        console.warn(`[Main] ⚠️ PayloadKey not found in storage: ${result.payloadKey}`)
+      }
+
+      manifest.push({ path, payloadKey: result.payloadKey })
     }
   }
 
@@ -126,16 +128,18 @@ export async function downloadStoredOutput(
 }
 
 export function revokeResultUrls(item: ImageItem): void {
-  Object.values(item.results).forEach((r: ImageResult) => {
+  for (const r of Object.values(item.results)) {
     if (r.downloadUrl) {
       URL.revokeObjectURL(r.downloadUrl)
     }
     if (r.payloadKey) {
       void deleteOutputPayloadKey(r.payloadKey)
     }
-  })
+  }
 }
 
 export function revokeResultUrlsForItems(items: ImageItem[]): void {
-  items.forEach(revokeResultUrls)
+  for (const item of items) {
+    revokeResultUrls(item)
+  }
 }

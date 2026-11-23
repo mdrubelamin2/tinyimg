@@ -24,10 +24,9 @@ interface ImagePreviewProps {
 }
 
 function chipTitleForResult(result: ImageResult): string {
-  if (result.variantLabel != null && result.variantLabel.length > 0) {
-    return `${result.format.toUpperCase()} · ${result.variantLabel}`
-  }
-  return result.label ?? result.format
+  return result.variantLabel != null && result.variantLabel.length > 0
+    ? `${result.format.toUpperCase()} · ${result.variantLabel}`
+    : (result.label ?? result.format)
 }
 
 const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: ImagePreviewProps) => {
@@ -52,25 +51,21 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
   const optimizedSize = currentResult?.size ?? 0
 
   const isPreviewSupported = (format: string | undefined) => {
-    if (isHeicDecodeLikelySupported()) {
-      return true
-    }
-    return !(format === 'heic' || format === 'heif')
+    return isHeicDecodeLikelySupported() || !(format === 'heic' || format === 'heif')
   }
 
   useEffect(() => {
-    let cancelled = false
+    let isCancelled = false
 
     void (async () => {
       const snap = imageStore$.items[itemId]?.peek() as ImageItem | undefined
-      if (!snap) return
-      if (!isPreviewSupported(snap.originalFormat)) {
+      if (!snap || !isPreviewSupported(snap.originalFormat)) {
         return
       }
       const file = await resolveOriginalSourceFile(snap.id, snap)
-      if (cancelled || !file) return
+      if (isCancelled || !file) return
       const url = URL.createObjectURL(file)
-      if (cancelled) {
+      if (isCancelled) {
         URL.revokeObjectURL(url)
         return
       }
@@ -82,7 +77,7 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
     })()
 
     return () => {
-      cancelled = true
+      isCancelled = true
       if (resolvedOriginalRef.current) {
         URL.revokeObjectURL(resolvedOriginalRef.current)
         resolvedOriginalRef.current = null
@@ -92,7 +87,7 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
   }, [itemId])
 
   useEffect(() => {
-    let cancelled = false
+    let isCancelled = false
 
     void (async () => {
       const snap = imageStore$.items[itemId]?.peek() as ImageItem | undefined
@@ -110,7 +105,7 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
       }
       const mime = mimeForOutputFormat(r.format)
       const url = await createTransientObjectUrlForPayloadKey(r.payloadKey, mime)
-      if (cancelled) {
+      if (isCancelled) {
         URL.revokeObjectURL(url)
         return
       }
@@ -122,7 +117,7 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
     })()
 
     return () => {
-      cancelled = true
+      isCancelled = true
       if (optimizedRef.current) {
         URL.revokeObjectURL(optimizedRef.current)
         optimizedRef.current = null
@@ -131,21 +126,20 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
     }
   }, [itemId, selectedResultId, currentResult?.payloadKey, currentResult?.status])
 
+  if (!item) return null
+
   const savings =
     originalSize > 0 && optimizedSize > 0
       ? (((originalSize - optimizedSize) / originalSize) * 100).toFixed(1)
       : '0'
 
-  const lastDotIndex = item?.fileName.lastIndexOf('.') ?? -1
+  const lastDotIndex = item.fileName.lastIndexOf('.')
   const downloadBaseName =
-    lastDotIndex > 0 ? item!.fileName.slice(0, Math.max(0, lastDotIndex)) : (item?.fileName ?? '')
+    lastDotIndex > 0 ? item.fileName.slice(0, Math.max(0, lastDotIndex)) : item.fileName
 
   const formatBytes = (bytes: number) => {
-    if (bytes < BYTES_PER_KB) return `${bytes} B`
-    return `${(bytes / BYTES_PER_KB).toFixed(1)} KB`
+    return bytes < BYTES_PER_KB ? `${bytes} B` : `${(bytes / BYTES_PER_KB).toFixed(1)} KB`
   }
-
-  if (!item) return null
 
   return (
     <ViewTransition>

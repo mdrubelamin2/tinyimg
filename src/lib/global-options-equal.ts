@@ -1,7 +1,7 @@
 import type { GlobalOptions, OutputSizePreset } from '@/constants'
 
 /** Field-wise equality for settings draft vs committed options (no JSON.stringify). */
-export function globalOptionsEqual(a: GlobalOptions, b: GlobalOptions): boolean {
+export function areGlobalOptionsEqual(a: GlobalOptions, b: GlobalOptions): boolean {
   return (
     a.useOriginalFormats === b.useOriginalFormats &&
     a.includeOriginalInCustom === b.includeOriginalInCustom &&
@@ -10,12 +10,12 @@ export function globalOptionsEqual(a: GlobalOptions, b: GlobalOptions): boolean 
     a.stripMetadata === b.stripMetadata &&
     a.svgInternalFormat === b.svgInternalFormat &&
     a.losslessEncoding === b.losslessEncoding &&
-    arraysEqual(a.formats, b.formats) &&
-    sizePresetsEqual(a.customSizePresets, b.customSizePresets)
+    areArraysEqual(a.formats, b.formats) &&
+    areSizePresetsEqual(a.customSizePresets, b.customSizePresets)
   )
 }
 
-function arraysEqual(x: string[], y: string[]): boolean {
+function areArraysEqual(x: string[], y: string[]): boolean {
   if (x.length !== y.length) return false
   for (const [i, element] of x.entries()) {
     if (element !== y[i]) return false
@@ -23,7 +23,7 @@ function arraysEqual(x: string[], y: string[]): boolean {
   return true
 }
 
-function sizePresetsEqual(x: OutputSizePreset[], y: OutputSizePreset[]): boolean {
+function areSizePresetsEqual(x: OutputSizePreset[], y: OutputSizePreset[]): boolean {
   if (x.length !== y.length) return false
   for (const [i, element] of x.entries()) {
     const p = element!

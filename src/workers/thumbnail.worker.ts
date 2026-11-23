@@ -6,7 +6,7 @@
 import * as Comlink from 'comlink'
 
 import { mimeForOutputFormat } from '@/constants/formats'
-import { checkMagicBytesFromBufferExport } from '@/lib/validation'
+import { hasValidMagicBytesInBuffer } from '@/lib/validation'
 
 import type { ThumbnailWorkerOutbound } from '../thumbnails/thumbnail-protocol'
 
@@ -26,18 +26,15 @@ async function decodeSourceToBitmap(
 
   if (!effectiveType || effectiveType === 'application/octet-stream') {
     const bytes = new Uint8Array(buffer)
-    if (
-      checkMagicBytesFromBufferExport(bytes, 'heic') ||
-      checkMagicBytesFromBufferExport(bytes, 'heif')
-    ) {
+    if (hasValidMagicBytesInBuffer(bytes, 'heic') || hasValidMagicBytesInBuffer(bytes, 'heif')) {
       effectiveType = mimeForOutputFormat('heic')
-    } else if (checkMagicBytesFromBufferExport(bytes, 'svg')) {
+    } else if (hasValidMagicBytesInBuffer(bytes, 'svg')) {
       effectiveType = mimeForOutputFormat('svg')
-    } else if (checkMagicBytesFromBufferExport(bytes, 'webp')) {
+    } else if (hasValidMagicBytesInBuffer(bytes, 'webp')) {
       effectiveType = mimeForOutputFormat('webp')
-    } else if (checkMagicBytesFromBufferExport(bytes, 'jpeg')) {
+    } else if (hasValidMagicBytesInBuffer(bytes, 'jpeg')) {
       effectiveType = mimeForOutputFormat('jpeg')
-    } else if (checkMagicBytesFromBufferExport(bytes, 'png')) {
+    } else if (hasValidMagicBytesInBuffer(bytes, 'png')) {
       effectiveType = mimeForOutputFormat('png')
     }
   }
@@ -135,9 +132,11 @@ const api: ThumbnailAPI = {
 }
 
 globalThis.onmessage = (event: MessageEvent<{ port: MessagePort; type: string }>) => {
-  if (event.data?.type === 'INIT') {
-    const port = event.data.port
-    Comlink.expose(api, port)
-    port.start()
+  if (event.data?.type !== 'INIT') {
+    return
   }
+
+  const port = event.data.port
+  Comlink.expose(api, port)
+  port.start()
 }

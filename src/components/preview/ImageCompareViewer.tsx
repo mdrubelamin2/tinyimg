@@ -13,7 +13,7 @@ export interface ImageCompareViewerProps {
 const cloudImageLayoutClassName = cn(
   'h-full min-h-0 w-full overflow-hidden',
   '[&_.ci-before-after-container]:!h-full [&_.ci-before-after-container]:!min-h-0',
-  '[&_.ci-before-after-wrapper]:!h-full [&_.ci-before-after-wrapper]:!min-h-0 [&_.ci-before-after-wrapper]:!aspect-[unset]',
+  '[&_.ci-before-after-wrapper]:!aspect-[unset] [&_.ci-before-after-wrapper]:!h-full [&_.ci-before-after-wrapper]:!min-h-0',
   '[&_img.ci-before-after-image]:!object-contain [&_img.ci-before-after-image]:object-center',
   '[&_img.ci-before-after-before]:!absolute [&_img.ci-before-after-before]:inset-0',
 )

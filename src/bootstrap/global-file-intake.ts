@@ -48,17 +48,19 @@ export function registerGlobalFileIntake(): () => void {
     const items = e.clipboardData?.files
     if (!items || items.length === 0) return
     const files = [...items].filter((file) => file.type.startsWith('image/'))
-    if (files.length > 0) {
-      e.preventDefault()
-      handleFilesAdded(files)
+    if (!(files.length > 0)) {
+      return
     }
+
+    e.preventDefault()
+    handleFilesAdded(files)
   }
 
   document.addEventListener('dragenter', onDocumentDragEnter)
   document.addEventListener('dragleave', onDocumentDragLeave)
   globalThis.addEventListener('dragover', onWindowDragOver)
-  globalThis.addEventListener('drop', onWindowDropCapture, true)
-  globalThis.addEventListener('drop', onWindowDropBubble, false)
+  globalThis.addEventListener('drop', onWindowDropCapture, { capture: true })
+  globalThis.addEventListener('drop', onWindowDropBubble, { capture: false })
   globalThis.addEventListener('dragend', onDragEnd)
   globalThis.addEventListener('paste', onPaste)
 

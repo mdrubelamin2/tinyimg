@@ -38,8 +38,8 @@ import { cancelThumbnail, destroyThumbnailWorker } from '@/thumbnails/thumbnail-
 import { imageStore$, inFlightTasks$, intake$ } from './queue-store'
 
 function isTerminal(item: ImageItem): boolean {
-  return !Object.values(item.results).some(
-    (r) => r.status === 'processing' || r.status === 'pending',
+  return Object.values(item.results).every(
+    (r) => !(r.status === 'processing' || r.status === 'pending'),
   )
 }
 
@@ -98,11 +98,9 @@ export const imageStoreSingleton = {
         imageStore$.items[id]!.set(result.nextItem)
       }
 
-      if (itemTasksToCancel.length > 0) {
-        for (const { itemId, resultId } of itemTasksToCancel) {
-          p.cancelTask(`${itemId}:${resultId}`)
-          inFlightTasks$[`${itemId}:${resultId}`]?.delete()
-        }
+      for (const { itemId, resultId } of itemTasksToCancel) {
+        p.cancelTask(`${itemId}:${resultId}`)
+        inFlightTasks$[`${itemId}:${resultId}`]?.delete()
       }
     })
   },
@@ -227,11 +225,11 @@ export const imageStoreSingleton = {
   reorderItems(fromIndex: number, toIndex: number) {
     const order = [...imageStore$.itemOrder.peek()]
     if (
+      fromIndex === toIndex ||
       fromIndex < 0 ||
       toIndex < 0 ||
       fromIndex >= order.length ||
-      toIndex >= order.length ||
-      fromIndex === toIndex
+      toIndex >= order.length
     ) {
       return
     }
@@ -333,12 +331,13 @@ export const useImageStore = Object.assign(
       batch(() => {
         if (partial['items']) {
           const nextItems: Record<string, ImageItem | undefined> = {}
-          if (partial['items'] instanceof Map) {
-            for (const [id, item] of partial['items']) {
+          const partialItems = partial['items']
+          if (partialItems instanceof Map) {
+            for (const [id, item] of partialItems) {
               nextItems[id] = item as ImageItem
             }
           } else {
-            Object.assign(nextItems, partial['items'])
+            Object.assign(nextItems, partialItems)
           }
           imageStore$.items.set(nextItems)
         }

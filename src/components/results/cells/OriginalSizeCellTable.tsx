@@ -14,8 +14,9 @@ export function OriginalSizeCellTable({ id }: { id: string }) {
         {() => {
           const formattedOriginalSize = node.formattedOriginalSize.get()
           const originalSize = node.originalSize.get()
-          if (originalSize === undefined) return null
-          return formattedOriginalSize ?? `${(originalSize / BYTES_PER_KB).toFixed(1)} KB`
+          return originalSize === undefined
+            ? null
+            : (formattedOriginalSize ?? `${(originalSize / BYTES_PER_KB).toFixed(1)} KB`)
         }}
       </Computed>
     </div>

@@ -31,22 +31,22 @@ const DEFAULT_INTERVAL_MS = 45_000
 
 /** Periodically checks StorageManager usage; warns once per threshold crossing. */
 export function startSessionQuotaMonitor(intervalMs: number = DEFAULT_INTERVAL_MS): () => void {
-  let warned = false
+  let isWarned = false
   const id = globalThis.setInterval(async () => {
     if (!navigator.storage?.estimate) return
     try {
       const { quota, usage = 0 } = await navigator.storage.estimate()
       if (!quota || quota <= 0) return
       const ratio = usage / quota
-      if (ratio >= QUOTA_WARN_RATIO && !warned) {
-        warned = true
+      if (!isWarned && ratio >= QUOTA_WARN_RATIO) {
+        isWarned = true
         toast.warning(
           `Browser storage is ${Math.round(ratio * 100)}% full. Download results and clear the queue to free space.`,
           { id: 'browser-storage-full' },
         )
       }
       if (ratio < QUOTA_WARN_RATIO * 0.85) {
-        warned = false
+        isWarned = false
       }
     } catch {
       /* noop */

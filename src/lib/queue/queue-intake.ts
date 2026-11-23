@@ -23,10 +23,6 @@ import { DEFAULT_MIME, getMimeType, mimeByFormat } from '@/lib/validation'
 import { getSessionBinaryStorage } from '@/storage/hybrid-storage'
 import { srcKey } from '@/storage/keys'
 
-type FileSystemDirectoryHandleWithEntries = FileSystemDirectoryHandle & {
-  entries(): AsyncIterableIterator<[string, FileSystemHandle]>
-}
-
 const ZIP_PATH_IGNORE = '__MACOSX'
 
 const DETECTION_TIMEOUT = Symbol('detection-timeout')
@@ -38,14 +34,6 @@ export type DropSnapshot =
 
 export type IntakeUploadSource = DropSnapshot[] | File[]
 
-type DataTransferItemWithHandle = DataTransferItem & {
-  getAsFileSystemHandle?: () => Promise<FileSystemHandle>
-}
-
-type SnapshotSlot =
-  | { item: DataTransferItem; kind: 'pending' }
-  | { kind: 'done'; snap: DropSnapshot }
-
 export function isZipArchive(fileName: string): boolean {
   return /\.zip$/i.test(fileName)
 }
@@ -53,6 +41,8 @@ export function isZipArchive(fileName: string): boolean {
 export async function snapshotDataTransferItemsAsync(
   items: DataTransferItem[],
 ): Promise<DropSnapshot[]> {
+  type SnapshotSlot =
+    { item: DataTransferItem; kind: 'pending' } | { kind: 'done'; snap: DropSnapshot }
   const slots: SnapshotSlot[] = []
 
   for (const item of items) {
@@ -87,25 +77,30 @@ export async function snapshotDataTransferItemsAsync(
     (s): s is { item: DataTransferItem; kind: 'pending' } => s.kind === 'pending',
   )
 
-  const handlePromises = pending.map(({ item }) => {
+  const handlePromises = pending.map(async ({ item }) => {
+    type DataTransferItemWithHandle = DataTransferItem & {
+      getAsFileSystemHandle?: () => Promise<FileSystemHandle>
+    }
     const getHandle = (item as DataTransferItemWithHandle).getAsFileSystemHandle
     if (typeof getHandle !== 'function') {
-      return Promise.resolve(null as FileSystemHandle | null)
-    }
-    return getHandle.call(item).catch((error: unknown) => {
-      if (error instanceof DOMException && error.name === 'AbortError') return null
-      if (error instanceof Error && error.name === 'AbortError') return null
       return null
-    })
+    }
+    try {
+      return await getHandle.call(item)
+    } catch {
+      return null
+    }
   })
 
   const handles = await Promise.all(handlePromises)
 
-  const fileFromHandlePromises = handles.map((h) => {
-    if (h?.kind === 'file') {
-      return (h as FileSystemFileHandle).getFile().catch(() => null)
+  const fileFromHandlePromises = handles.map(async (h) => {
+    if (h?.kind !== 'file') return null
+    try {
+      return await (h as FileSystemFileHandle).getFile()
+    } catch {
+      return null
     }
-    return Promise.resolve(null as File | null)
   })
   const filesFromHandles = await Promise.all(fileFromHandlePromises)
 
@@ -164,11 +159,10 @@ function dedupeDropSnapshots(snaps: DropSnapshot[]): DropSnapshot[] {
     }
   }
   return snaps.filter((s) => {
-    if (s.kind !== 'file') return true
-    if (isZipArchive(s.file.name) && zipNamesFromFs.has(s.file.name.toLowerCase())) {
-      return false
-    }
-    return true
+    return (
+      s.kind !== 'file' ||
+      !(isZipArchive(s.file.name) && zipNamesFromFs.has(s.file.name.toLowerCase()))
+    )
   })
 }
 
@@ -188,7 +182,7 @@ async function streamZipEntryToStorageKey(
     await writable.write(arrayBuffer)
     await writable.close()
   } catch (error) {
-    await writable.close().catch(() => {})
+    await Promise.allSettled([writable.close()])
     throw error
   }
 }
@@ -220,8 +214,7 @@ export interface IntakeContext {
 export type IntakeOriginalKind = 'buffered' | 'direct'
 
 export type IntakeOriginalRef =
-  | { file: File; kind: IntakeOriginalKind }
-  | { itemId: string; kind: 'buffered-session' }
+  { file: File; kind: IntakeOriginalKind } | { itemId: string; kind: 'buffered-session' }
 
 export async function collectItemsFromFiles(
   source: IntakeUploadSource,
@@ -285,8 +278,7 @@ function buildZipWorkList(
   const work: { entry: ZipEntry; fileName: string }[] = []
   let fileCount = 0
   for (const [path, entry] of Object.entries(entries)) {
-    if (entry.isDirectory) continue
-    if (path.includes(ZIP_PATH_IGNORE)) continue
+    if (entry.isDirectory || path.includes(ZIP_PATH_IGNORE)) continue
     const fileName = path.split('/').pop() ?? path
     if (!fileName || fileName.length === 0) continue
     fileCount += 1
@@ -426,8 +418,7 @@ async function createValidatedItem(
 }
 
 function isFileUploadSource(source: IntakeUploadSource): source is File[] {
-  if (source.length === 0) return true
-  return source[0] instanceof File
+  return source.length === 0 || source[0] instanceof File
 }
 
 async function* streamCollectIntakeFromZip(
@@ -522,7 +513,7 @@ async function* streamCollectIntakeFromZip(
           yield validated
         } catch {
           const storage = await getSessionBinaryStorage()
-          await storage.delete(srcKey(validated.item.id)).catch(() => {})
+          await Promise.allSettled([storage.delete(srcKey(validated.item.id))])
           const blob = await readZipEntryAsBlob(entry)
           const validFile = new File([blob], fileName, { type: mime })
           const fallback = await createValidatedItem(validFile, ctx, 'buffered')
@@ -544,6 +535,9 @@ async function* traverseDirectoryHandleYield(
   dirHandle: FileSystemDirectoryHandle,
   ctx: IntakeContext,
 ): AsyncGenerator<CollectIntakeEntry> {
+  type FileSystemDirectoryHandleWithEntries = FileSystemDirectoryHandle & {
+    entries(): AsyncIterableIterator<[string, FileSystemHandle]>
+  }
   for await (const [, handle] of (dirHandle as FileSystemDirectoryHandleWithEntries).entries()) {
     if (handle.kind === 'file') {
       const file = await (handle as FileSystemFileHandle).getFile()
@@ -564,16 +558,14 @@ async function* traverseYield(
     return
   }
 
-  if (entry.isDirectory) {
-    const dirReader = (entry as FileSystemDirectoryEntry).createReader()
-    while (true) {
-      const batch = await new Promise<FileSystemEntry[]>((resolve) =>
-        dirReader.readEntries(resolve),
-      )
-      if (batch.length === 0) break
-      for (const childEntry of batch) {
-        yield* traverseYield(childEntry, ctx)
-      }
+  if (!entry.isDirectory) return
+
+  const dirReader = (entry as FileSystemDirectoryEntry).createReader()
+  while (true) {
+    const batch = await new Promise<FileSystemEntry[]>((resolve) => dirReader.readEntries(resolve))
+    if (batch.length === 0) break
+    for (const childEntry of batch) {
+      yield* traverseYield(childEntry, ctx)
     }
   }
 }

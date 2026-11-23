@@ -61,12 +61,7 @@ export type OriginalSourceKind = 'direct' | 'storage'
 // Pipeline stages (for granular progress reporting)
 // ---------------------------------------------------------------------------
 export type PipelineStage =
-  | 'classify'
-  | 'decode'
-  | 'encode'
-  | 'resize'
-  | 'svg-optimize'
-  | 'svg-rasterize'
+  'classify' | 'decode' | 'encode' | 'resize' | 'svg-optimize' | 'svg-rasterize'
 
 // ---------------------------------------------------------------------------
 // Task (queued unit of work for the worker pool)
@@ -101,8 +96,7 @@ export interface TaskOptions {
 // Resize intent (worker resolves target pixels from source + preset)
 // ---------------------------------------------------------------------------
 export type TaskResizePreset =
-  | { height: number; kind: 'target'; maintainAspect: boolean; width: number }
-  | { kind: 'native' }
+  { height: number; kind: 'target'; maintainAspect: boolean; width: number } | { kind: 'native' }
 
 // ---------------------------------------------------------------------------
 // Worker protocol — Discriminated unions for typed messaging
@@ -116,10 +110,7 @@ export type WorkerInbound =
 
 /** Worker → Main thread messages */
 export type WorkerOutbound =
-  | WorkerOutboundCancelled
-  | WorkerOutboundError
-  | WorkerOutboundProgress
-  | WorkerOutboundResult
+  WorkerOutboundCancelled | WorkerOutboundError | WorkerOutboundProgress | WorkerOutboundResult
 
 export interface WorkerOutboundCancelled {
   id: string

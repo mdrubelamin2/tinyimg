@@ -11,6 +11,8 @@ export interface SvgMetadata {
   type: 'COMPLEX' | 'HYBRID' | 'SIMPLE'
 }
 
+const FILTER_ELEMENT_NAMES: ReadonlySet<string> = new Set(['clipPath', 'filter', 'mask'])
+
 /**
  * Custom SVGO plugin to extract metadata while walking the AST.
  */
@@ -20,7 +22,7 @@ const createMetadataPlugin = (metadata: SvgMetadata): CustomPlugin => ({
       enter: (node) => {
         metadata.nodeCount++
 
-        if (node.name === 'filter' || node.name === 'mask' || node.name === 'clipPath') {
+        if (FILTER_ELEMENT_NAMES.has(node.name)) {
           metadata.hasFilters = true
         }
 

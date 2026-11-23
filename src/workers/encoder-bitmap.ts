@@ -59,7 +59,7 @@ export class BitmapEncoderStrategy implements EncoderStrategy {
     const downscaleRatio = computeDownscaleRatio(srcW, srcH, imageData.width, imageData.height)
     const boost = qualityBoostFromRatio(downscaleRatio)
     const boostedByContent =
-      boost > 0 && (fmt === 'avif' || fmt === 'webp' || fmt === 'jpeg' || fmt === 'png')
+      boost > 0 && ['avif', 'jpeg', 'png', 'webp'].includes(fmt)
         ? {
             photo: applyScaleBoostToPreset(
               PRESETS.photo as unknown as RasterEncodePreset,
@@ -67,16 +67,14 @@ export class BitmapEncoderStrategy implements EncoderStrategy {
               boost,
               'photo',
             ),
-            ...(preset === 'graphic'
-              ? {
-                  graphic: applyScaleBoostToPreset(
-                    PRESETS.graphic as unknown as RasterEncodePreset,
-                    fmt,
-                    boost,
-                    'graphic',
-                  ),
-                }
-              : {}),
+            ...(preset === 'graphic' && {
+              graphic: applyScaleBoostToPreset(
+                PRESETS.graphic as unknown as RasterEncodePreset,
+                fmt,
+                boost,
+                'graphic',
+              ),
+            }),
           }
         : undefined
 
@@ -87,7 +85,7 @@ export class BitmapEncoderStrategy implements EncoderStrategy {
         losslessEncoding: options.losslessEncoding,
         preset,
         resizePreset: options.resizePreset,
-        ...(boostedByContent === undefined ? {} : { boostedByContent }),
+        ...(boostedByContent !== undefined && { boostedByContent }),
       },
     )
 

@@ -15,10 +15,11 @@ export function fileExtensionForEncodeFormat(format: string): string {
 
 /** Non-empty suffix derived from `resultId` after the `__` separator (filesystem-safe). */
 export function resultVariantStem(result: ImageResult): string {
-  if (!result.resultId.includes('__')) return ''
-  return result.resultId
-    .split('__')
-    .slice(1)
-    .join('-')
-    .replaceAll(/[^a-zA-Z0-9._-]+/g, '-')
+  return !result.resultId.includes('__')
+    ? ''
+    : result.resultId
+        .split('__')
+        .slice(1)
+        .join('-')
+        .replaceAll(/[^a-zA-Z0-9._-]+/g, '-')
 }
