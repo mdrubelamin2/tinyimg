@@ -70,7 +70,7 @@ Three hazards were found by an earlier version of this model and are fixed in `w
 
 ## What is not covered
 
-The coordinator's scheduling in `processNextAsync` (capacity math, the `await` gaps between reading the queue and dispatching), the persist chain in `storage-sync.ts`, Legend State observer behavior, real timing, and browser differences. In Playwright's WebKit a file never completes and in Playwright's Firefox the ZIP service worker stream fails. Neither cause was found, and neither is something this model can see.
+The coordinator's scheduling in `processNextAsync` (capacity math, the `await` gaps between reading the queue and dispatching), the persist chain in `storage-sync.ts`, Legend State observer behavior, real timing, and browser differences. The pool itself was never the cause of the earlier WebKit and Firefox failures. WebKit hung because one HEIC codec that cannot initialize there gated every task, and Firefox rejected the ZIP iframe response without embedder policy headers. Both are fixed outside the pool and covered by the e2e specs.
 
 ## Code and model correspondence
 
