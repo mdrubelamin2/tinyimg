@@ -137,6 +137,8 @@ self.addEventListener('fetch', (event) => {
           headers: {
             'Content-Disposition': `attachment; filename="${filename}"`,
             'Content-Type': 'application/zip',
+            'Cross-Origin-Embedder-Policy': 'credentialless',
+            'Cross-Origin-Resource-Policy': 'same-origin',
           },
         })
       } catch (error) {
