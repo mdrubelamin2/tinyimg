@@ -19,13 +19,11 @@ export const DEFAULT_SIZE_TOLERANCE = 1.1
 export const SSIM_THRESHOLD_DEFAULT = 0.98
 export const PSNR_THRESHOLD_DEFAULT = 30
 
-/**
- * Strip JSONC comments and parse.
- */
 export function parseJSONC(text) {
   const clean = text
     .replace(/\/\/[^\n]*/g, '')
     .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/,(\s*[}\]])/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
   return JSON.parse(clean)
@@ -33,9 +31,5 @@ export function parseJSONC(text) {
 
 export function loadJSONCIfExists(filePath) {
   if (!fs.existsSync(filePath)) return null
-  try {
-    return parseJSONC(fs.readFileSync(filePath, 'utf-8'))
-  } catch {
-    return null
-  }
+  return parseJSONC(fs.readFileSync(filePath, 'utf-8'))
 }

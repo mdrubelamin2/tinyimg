@@ -110,7 +110,7 @@ async function loadAndAlign(originalPath, optimizedPath) {
   let opt = await loadAsImageData(optimizedPath)
   const optExt = path.extname(optimizedPath).toLowerCase()
   if ((optExt === '.jpg' || optExt === '.jpeg') && hasTransparency(orig)) {
-    orig = compositeOnBackground(orig, 0, 0, 0)
+    orig = compositeOnBackground(orig)
   }
   if (opt.width !== orig.width || opt.height !== orig.height) {
     const buf = Buffer.from(opt.data)

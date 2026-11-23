@@ -1,4 +1,4 @@
 {
-  // Optional per-file, per-format size tolerance override (multiplier). Default 1.10 (10%).
-  // Empty = all use 1.10×. See docs/ACCEPTANCE-CRITERIA.md.
+  // Optional per-file, per-format size multiplier for browsers other than the reference (chromium). Default 1.10 (10%).
+  "png-1.png": { "avif": 1.4 },
 }

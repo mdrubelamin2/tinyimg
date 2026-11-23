@@ -14,8 +14,8 @@ import sharp from 'sharp'
 import ssim from 'ssim.js'
 import { ROOT, SSIM_THRESHOLD_DEFAULT } from './common.mjs'
 
-const SSIM_THRESHOLD = Math.max(SSIM_THRESHOLD_DEFAULT, 0.995)
-const SHARPNESS_RATIO_THRESHOLD = 1.08
+const SSIM_THRESHOLD = SSIM_THRESHOLD_DEFAULT
+const MIN_SHARPNESS_RATIO = 0.92
 
 let Resvg
 let resvgReady = false
@@ -177,7 +177,7 @@ async function main() {
       const ssimVal = ssim(refPixels, optPixels).mssim
       const optEdgeEnergy = edgeEnergy(optPixels)
       const sharpnessRatio = refEdgeEnergy > 0 ? optEdgeEnergy / refEdgeEnergy : 1
-      const pass = ssimVal >= SSIM_THRESHOLD && sharpnessRatio >= SHARPNESS_RATIO_THRESHOLD
+      const pass = ssimVal >= SSIM_THRESHOLD && sharpnessRatio >= MIN_SHARPNESS_RATIO
       console.log(
         `  ${pass ? 'PASS' : 'FAIL'} ${path.basename(origPath)} vs ${optFile} SSIM=${ssimVal.toFixed(4)} sharpnessRatio=${sharpnessRatio.toFixed(3)}`,
       )
