@@ -24,6 +24,9 @@ export async function ensureHeicDecoder(): Promise<void> {
 
 export async function ensureHeicEncoder(): Promise<void> {
   if (heicEncoderPromise) return heicEncoderPromise
+  if (!globalThis.crossOriginIsolated) {
+    throw new Error('HEIC encoding needs a cross-origin isolated page, which this browser lacks')
+  }
   heicEncoderPromise = heic.loadEncoder(heicEncWasm)
   await heicEncoderPromise
 }
