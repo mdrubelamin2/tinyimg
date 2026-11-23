@@ -1,22 +1,9 @@
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { describe, it, vi } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { processSvg } from '@/workers/svg-pipeline'
-
-// Mock File for Node environment
-/*
-class MockFile {
-  name: string;
-  private content: string;
-  constructor(content: string, name: string) {
-    this.content = content;
-    this.name = name;
-  }
-  async text() { return this.content; }
-}
-*/
 
 function findRepoRoot(startDir: string): string {
   let dir = startDir
@@ -53,7 +40,6 @@ globalThis.fetch = vi.fn().mockImplementation((url) => {
 
   if (fs.existsSync(p)) {
     const buffer = fs.readFileSync(p)
-    // Use a simple object that emscripten/wasm-loaders usually accept in Node
     const response = {
       arrayBuffer: () => Promise.resolve(buffer.buffer),
       blob: () =>
@@ -71,15 +57,26 @@ globalThis.fetch = vi.fn().mockImplementation((url) => {
   return Promise.reject(new Error('File not found: ' + p))
 })
 
-// Mock WebAssembly.instantiateStreaming
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-;(WebAssembly as any).instantiateStreaming = async (response: any, importObject: any) => {
-  const res = await response
-  const buffer = await res.arrayBuffer()
-  return WebAssembly.instantiate(buffer, importObject)
-}
+Object.assign(WebAssembly, {
+  instantiateStreaming: async (
+    pending: Promise<{ arrayBuffer: () => Promise<ArrayBuffer> }>,
+    importObject?: WebAssembly.Imports,
+  ) => {
+    const response = await pending
+    return WebAssembly.instantiate(await response.arrayBuffer(), importObject)
+  },
+})
 
-// Mock ImageData
+globalThis.FileReader = class extends EventTarget {
+  result: null | string = null
+  readAsDataURL(blob: Blob) {
+    void blob.arrayBuffer().then((buffer) => {
+      this.result = `data:${blob.type};base64,${Buffer.from(buffer).toString('base64')}`
+      this.dispatchEvent(new Event('load'))
+    })
+  }
+} as unknown as typeof FileReader
+
 globalThis.ImageData = class {
   data: Uint8ClampedArray
   height: number
@@ -91,14 +88,12 @@ globalThis.ImageData = class {
   }
 } as unknown as typeof ImageData
 
-// Mock Blob for node
 if (!globalThis.Blob) {
   const { Blob } = await import('node:buffer')
   // @ts-expect-error - Blob is not on global in this version of node
   globalThis.Blob = Blob
 }
 
-// Mock createImageBitmap and OffscreenCanvas
 globalThis.createImageBitmap = vi.fn().mockImplementation(() => {
   return Promise.resolve({
     close: () => {},
@@ -106,7 +101,7 @@ globalThis.createImageBitmap = vi.fn().mockImplementation(() => {
     width: 98,
   })
 })
-;(globalThis as any).OffscreenCanvas = class {
+globalThis.OffscreenCanvas = class {
   getContext() {
     return {
       clearRect: () => {},
@@ -116,26 +111,18 @@ globalThis.createImageBitmap = vi.fn().mockImplementation(() => {
         height: 98,
         width: 98,
       }),
-    } as any
-  }
-} as any
-
-describe('SVG Raster Debug', () => {
-  it('analyzes svg-raster.svg processing', async () => {
-    const filePath = path.join(PROJECT_ROOT, 'test-images/svg-raster.svg')
-    const content = fs.readFileSync(filePath, 'utf8')
-    // const file = new MockFile(content, 'svg-raster.svg') as unknown as File;
-
-    try {
-      const buffer = new TextEncoder().encode(content).buffer
-      const result = await processSvg(buffer, {
-        svgDisplayDpr: 1,
-        svgInternalFormat: 'webp',
-      })
-
-      await result.blob.text()
-    } catch {
-      // ignore
     }
+  }
+} as unknown as typeof OffscreenCanvas
+
+describe('SVG Raster Debug', { timeout: 30_000 }, () => {
+  it('rasterizes svg-raster.svg into a non-empty blob', async () => {
+    const content = fs.readFileSync(path.join(PROJECT_ROOT, 'test-images/svg-raster.svg'), 'utf8')
+    const result = await processSvg(new TextEncoder().encode(content).buffer, {
+      svgDisplayDpr: 1,
+      svgInternalFormat: 'webp',
+    })
+
+    expect(result.blob.size).toBeGreaterThan(0)
   })
 })

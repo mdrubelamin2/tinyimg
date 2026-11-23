@@ -57,12 +57,6 @@ function itemsToArray(items: Record<string, ImageItem | undefined>, order: strin
   return cachedOrderedItems
 }
 
-let memoKey: null | {
-  itemsRef: Record<string, ImageItem | undefined>
-  orderRef: string[]
-} = null
-let memoMap: Map<string, ImageItem> | null = null
-
 export const imageStoreSingleton = {
   _applyWorkerError: applyWorkerError,
   _applyWorkerResult: applyWorkerResult,
@@ -173,17 +167,11 @@ export const imageStoreSingleton = {
 
   get items() {
     const items = imageStore$.items.peek()
-    const order = imageStore$.itemOrder.peek()
-    if (memoKey && memoKey.orderRef === order && memoKey.itemsRef === items) {
-      return memoMap!
-    }
     const map = new Map<string, ImageItem>()
-    for (const id of order) {
-      const it = items[id]
-      if (it) map.set(id, it)
+    for (const id of imageStore$.itemOrder.peek()) {
+      const item = items[id]
+      if (item) map.set(id, item)
     }
-    memoKey = { itemsRef: items, orderRef: order }
-    memoMap = map
     return map
   },
 

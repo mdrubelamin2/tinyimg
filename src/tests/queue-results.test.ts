@@ -11,7 +11,7 @@ import {
 } from '@/constants'
 import { getSessionBinaryStorage, resetSessionStorage } from '@/storage/hybrid-storage'
 import * as queueBinary from '@/storage/queue-binary'
-import { useImageStore } from '@/store/image-store'
+import { imageStore$, useImageStore } from '@/store/image-store'
 
 function createBaseItem(): ImageItem {
   return {
@@ -102,13 +102,31 @@ describe('queue worker results via image-store', () => {
     const response = resultPayload('webp', 'webp', new Uint8Array([97, 98, 99]))
 
     useImageStore.getState()._applyWorkerResult(response)
-    await flushAsyncWork()
+    await vi.waitFor(
+      () => {
+        expect(useImageStore.getState().items.get('item-1')?.status).toBe(STATUS_SUCCESS)
+      },
+      { timeout: 5000 },
+    )
 
     const updated = useImageStore.getState().items.get('item-1')
     expect(updated?.status).toBe(STATUS_SUCCESS)
     expect(updated?.results['webp']?.payloadKey).toBe('out:item-1:webp')
     expect(updated?.results['webp']?.downloadUrl).toBeUndefined()
     expect(updated?.results['webp']?.size).toBe(3)
+  })
+
+  it('items getter reflects an item updated in place after an earlier read', () => {
+    const item = createBaseItem()
+    useImageStore.setState({
+      itemOrder: [item.id],
+      items: new Map([[item.id, item]]),
+    })
+    expect(useImageStore.getState().items.get(item.id)?.status).toBe(STATUS_PENDING)
+
+    imageStore$.items[item.id]!.set({ ...item, status: STATUS_SUCCESS })
+
+    expect(useImageStore.getState().items.get(item.id)?.status).toBe(STATUS_SUCCESS)
   })
 
   it('serializes persistEncodedOutput when two RESULTs flush in one RAF batch', async () => {
