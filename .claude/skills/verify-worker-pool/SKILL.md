@@ -7,18 +7,18 @@ description: Model-checks the optimizer WorkerPool task bookkeeping (src/workers
 
 ## The property
 
-Every optimization task handed to `WorkerPool` ends in exactly one outcome, the pool never runs more tasks than its limit, no result is ever reported for a task that was cancelled, and queued work is never left waiting with nothing running.
+Every optimization task handed to `WorkerPool` ends in exactly one outcome, the pool never runs more tasks than its limit, no result is ever reported for a task that was cancelled or replaced, and queued work is never left waiting while a slot is free and nothing is scheduled to start it.
 
 If this breaks, a user sees an image stuck at "processing" forever, a stale result overwriting a newer one after they change options, or the same image reported twice.
 
 Seven invariants in `model/WorkerPool.tla` state it.
 
 - `NoDoubleDelivery`, a task reports at most one outcome.
-- `NoDeliveryAfterCancel`, a cancelled or removed task reports none.
+- `NoDeliveryAfterCancel`, a cancelled or replaced task reports none.
 - `RunningWithinLimit`, running tasks never exceed the limit, checked when the limit does not change at runtime.
 - `ActiveRegistered`, every running task is the one the pool has recorded for its key.
 - `WorkerAccounting`, the pool never believes it has fewer workers than it is using.
-- `NoStrandedWork`, with nothing running and no timer armed, the queue is empty.
+- `NoStrandedWork`, when work is queued and a slot is free, a worker start is already scheduled.
 - `TypeOK`, a well-formedness check of the model itself.
 
 ## Run it
@@ -28,7 +28,7 @@ Seven invariants in `model/WorkerPool.tla` state it.
 .claude/skills/verify-worker-pool/scripts/drift.sh
 ```
 
-`check.sh baseline` runs in about 10 seconds and is the check to run on every relevant change. It needs Java 11 or newer. The first run downloads TLC 1.7.4 into `~/.cache/tinyimg-verify` and verifies its sha256.
+`check.sh baseline` takes under a minute and is the check to run on every relevant change. It needs Java 11 or newer. The first run downloads TLC 1.7.4 into `~/.cache/tinyimg-verify` and verifies its sha256.
 
 `check.sh trace <cfg name in model/>` prints the full counterexample for one configuration.
 
@@ -36,69 +36,76 @@ Seven invariants in `model/WorkerPool.tla` state it.
 
 Read every result with the pstack `/statechart` skill. It turns a violation into its shortest path in plain words, and on a pass it draws how the pool moves between states. Use its own instructions for commands and options.
 
+The unit tests in `src/tests/worker-pool-outcomes.test.ts` check the same behaviors on the real code with a controllable fake Comlink proxy. Run them with `bun run test`.
+
 ## Results at the sync commit
 
-Bounds, small scope on purpose. Three task keys on two items, at most four submissions, limit of 1 or 2 (limit changing between 1 and 2 in one run), one warmup, `destroy` possible.
+Bounds, small scope on purpose. Three task keys on two items, at most four submissions, limit of 1 or 2 (changing between 1 and 2 in one run), one warmup, `destroy` possible. The baselines also allow the same key to be submitted while queued or running, results that arrive after a cancel, and a result callback that throws.
 
 | Run                                | Outcome               |
 | ---------------------------------- | --------------------- |
-| baseline, limit 2                  | holds, 122,784 states |
-| baseline, limit 1                  | holds, 83,640 states  |
-| baseline, limit changes at runtime | holds, 274,368 states |
+| baseline, limit 2                  | holds, 373,578 states |
+| baseline, limit 1                  | holds, 256,662 states |
+| baseline, limit changes at runtime | holds, 788,664 states |
 
 A pass means these properties hold for every ordering inside those bounds and under the assumptions below. It says nothing about larger queues, real timing or code outside the table.
 
-### Findings, each breaks when an assumption is dropped
+## What the model once found
 
-These are expected failures that `check.sh findings` reproduces. If one stops failing, the model or the code changed meaning, so investigate.
+Three hazards were found by an earlier version of this model and are fixed in `worker-pool-v2.ts`. Two related gaps were fixed with them. Each old behavior is kept as a mutation switch, so the invariants guard the fix.
 
-1. **The pool silently depends on callers never submitting a key that is queued or running.** Steps, `addTask("a:png")`, `addTask("a:png")`, then `pump` starts both. `active` is a `Map` keyed by `id:resultId`, so the second `set` overwrites the first. The first task keeps running with no record, so the pool runs more workers than `maxConcurrent`, and the first completion deletes the second task's record, which makes the second result get dropped. Today `dispatchRowToPool` in `worker-coordinator.ts` avoids this by moving rows from pending to processing before calling `addTask`. The model does not verify that guard.
-2. **The stale-result guard is keyed by task key, not by run.** Steps, task A runs on key K, `cancelTask(K)`, `addTask` for K again starts task B, then A's result arrives after all. `runTask` checks `this.active.has(key)`, finds B's record, reports A's result and deletes B's record, so B's result is later dropped. This cannot happen while `terminateWorkerForTask` really stops A's result from reaching the page, which the model assumes (A1).
-3. **A throwing callback reports one task twice.** `runTask` calls `callbacks.onMessage` inside the same `try` that has the error handler. If `onMessage` throws after the result was delivered, the `catch` still sees the task active, calls `onError`, kills the worker and reports the task a second time. `onMessage` runs `applyWorkerResult`, which writes to Legend State inside `batch`, and store observers run synchronously, so a throw in any of them reaches this path. Not observed in practice.
+1. **Same key submitted twice** overwrote the `active` Map entry, so the pool ran more workers than its limit and later dropped a result. `addTask` now cancels a queued or running task with the same key first. Guarded by `MutNoSupersede`.
+2. **A late result from a cancelled run was accepted** when the same key had been submitted again, because the guard looked at the task key, not the run. `runTask` now compares the run's own `active` entry. Guarded by `MutGuardByKey`.
+3. **A throwing result callback reported the task twice.** `onMessage` ran inside the `try` that has the error handler. It now runs after the optimize call settles, inside its own `try` and `finally` that always frees the slot, and a throw surfaces as an unhandled rejection instead of a second report. Guarded by `MutCallbackInTry`.
+4. **A worker error event left the task running forever.** `runTask` now listens for the worker's `error` event and fails the task. The model treats this like the optimize call throwing.
+5. **Raising the limit did not start queued tasks** until something else finished. `setConcurrencyLimit` now pumps. Guarded by `MutNoPumpAfterSetLimit`.
 
 ## Assumptions the model makes
 
-- **A1.** After `cancelTask` or `abortInFlightForItem`, the cancelled worker's result never reaches the page (`worker.terminate()` plus `port.close()`). Relaxed by `finding-late-result.cfg`.
-- **A2.** The pool callbacks (`onMessage`, `onError`, `onActiveCountChange`) never throw. Relaxed by `finding-throwing-callback.cfg`.
-- **A3.** The caller never submits a key that is queued or running. Relaxed by `finding-duplicate-keys.cfg`.
-- **A4.** A worker either answers or throws. A worker that dies without any error holds its slot forever. This is not modeled and is a real gap.
-- **A5.** The two stagger delays, `MIN_WORKER_STAGGER_MS` and `DYNAMIC_SCALE_DELAY_MS`, are one abstract "enough time has passed" flag, `canCreate`, and the real timer is `timerArmed`. Real delays never stall less than the model does, so this over-approximates waiting.
-- **A6.** Idle workers are interchangeable, and `terminate()` of a busy worker removes exactly that worker.
+- **A1.** A cancelled worker is terminated, so its result usually never arrives. The model allows a late arrival anyway and the code is safe against it.
+- **A2.** The pool callbacks may throw `onMessage`. `onError` and `onActiveCountChange` are assumed not to throw.
+- **A3.** A worker that dies with no error event at all still holds its slot forever. This is not modeled and is a real gap.
+- **A4.** The two stagger delays, `MIN_WORKER_STAGGER_MS` and `DYNAMIC_SCALE_DELAY_MS`, are one abstract "enough time has passed" flag, `canCreate`, and the real timer is `timerArmed`. Real delays never stall less than the model does.
+- **A5.** Idle workers are interchangeable, and `terminate()` of a busy worker removes exactly that worker.
 
 ## What is not covered
 
-The coordinator's scheduling in `processNextAsync` (capacity math, the `await` gaps between reading the queue and dispatching), the persist chain in `storage-sync.ts`, Legend State observer behavior, real timing, and worker crashes with no error event.
+The coordinator's scheduling in `processNextAsync` (capacity math, the `await` gaps between reading the queue and dispatching), the persist chain in `storage-sync.ts`, Legend State observer behavior, real timing, and browser differences. In Playwright's WebKit a file never completes and in Playwright's Firefox the ZIP service worker stream fails. Neither cause was found, and neither is something this model can see.
 
 ## Code and model correspondence
 
 Line numbers are at the sync commit, in `src/workers/worker-pool-v2.ts` unless a file is named.
 
-| Model action or definition        | Code                                                                                                                  |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `AddTask`                         | `addTask` L97-100, called from `worker-coordinator.ts:313`                                                            |
-| `PumpLoop`, `Step`, `HasCapacity` | `pump` L185-243. Loop condition L190, idle-worker reuse L191-202, stagger timer L204-222, new worker L226-238         |
-| `CancelTask`                      | `cancelTask` L102-118 with `terminateWorkerForTask` L318-329, called from `image-store.ts:102`                        |
-| `RemoveTasksForItem`              | `removeTasksForItem` L138-140, called from `image-store.ts:90`                                                        |
-| `AbortInFlightForItem`            | `abortInFlightForItem` L79-95, called from `image-store.ts:210`, `:242`, `:281`                                       |
-| `CompleteRunning`                 | `runTask` success path L297-309, stale guard L301-304, `cleanup` L272-277, `releaseWorker` L245-260                   |
-| `FailRunning`                     | `runTask` catch L310-315 into `handleError` L279-285                                                                  |
-| `CompleteThenCallbackThrows`      | `runTask` L306, `onMessage` inside the `try` L287-315                                                                 |
-| `CompleteLate`                    | no code, it is assumption A1 relaxed                                                                                  |
-| `TimerFire`                       | timer armed at L216-220                                                                                               |
-| `SetLimit`                        | `setConcurrencyLimit` L142-147, called from `cpu-pressure.ts:35`, which `OBSERVE_PRESSURE = false` currently disables |
-| `PrimeStart`, `PrimeDone`         | `warmup` L149-153 and `primeWasmIdleWorker` L159-183, called from `session-bootstrap.ts:14`                           |
-| `IdleExpire`                      | idle timeout in `releaseWorker` L250-258                                                                              |
-| `Destroy`                         | `destroy` L120-136, called from `destroyPool` in `worker-coordinator.ts`                                              |
-| Callback wiring                   | `getPool` in `worker-coordinator.ts` L173-190                                                                         |
+| Model action or definition        | Code                                                                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `AddTask`, `CancelEffect`         | `addTask` L97-104, which cancels a queued or running task with the same key first. Called from `worker-coordinator.ts`           |
+| `PumpLoop`, `Step`, `HasCapacity` | `pump` L190-247. Loop condition L195, idle-worker reuse, stagger timer around L223, new worker below it                          |
+| `CancelTask`                      | `cancelTask` L106-122 with `terminateWorkerForTask` L340-351, called from `image-store.ts`                                       |
+| `RemoveTasksForItem`              | `removeTasksForItem` L142-144, called from `image-store.ts`                                                                      |
+| `AbortInFlightForItem`            | `abortInFlightForItem` L79-95, called from `image-store.ts`                                                                      |
+| `IsCurrent`, `CompleteRunning`    | `runTask` L267-338. `isCurrent` L277, the stale check L326, the callback in `try` and `finally` L331-337                         |
+| `FailRunning`                     | `runTask` catch L316, the worker `error` listener L295-300, `handleError` L287                                                   |
+| `CompleteThenCallbackThrows`      | `runTask` L331-337, the callback and its `finally`                                                                               |
+| `CompleteLate`                    | results arriving after a cancel, rejected by `isCurrent`                                                                         |
+| `TimerFire`                       | timer armed in `pump`                                                                                                            |
+| `SetLimit`                        | `setConcurrencyLimit` L146-152, which now pumps. Called from `cpu-pressure.ts`, currently disabled by `OBSERVE_PRESSURE = false` |
+| `PrimeStart`, `PrimeDone`         | `warmup` L154 and `primeWasmIdleWorker` L164, called from `session-bootstrap.ts`                                                 |
+| `IdleExpire`                      | idle timeout in `releaseWorker` L250-265                                                                                         |
+| `Destroy`                         | `destroy` L124-140, called from `destroyPool` in `worker-coordinator.ts`                                                         |
+| Callback wiring                   | `getPool` in `worker-coordinator.ts`                                                                                             |
 
-Mutation switches in the model, each mirrors one code change and must fail a specific invariant. `check.sh mutations` runs them.
+Mutation switches in the model. Each mirrors one code change and must fail a specific invariant. `check.sh mutations` runs all eight.
 
-| Switch                 | Code change it mirrors                                                 | Caught by               |
-| ---------------------- | ---------------------------------------------------------------------- | ----------------------- |
-| `MutStartAtLimit`      | `this.active.size < this.maxConcurrent` becomes `<=` in `pump`         | `RunningWithinLimit`    |
-| `MutNoStaleGuard`      | remove the `if (!this.active.has(key))` early return in `runTask`      | `NoDeliveryAfterCancel` |
-| `MutNoPumpAfterCancel` | remove `void this.pump()` from `cancelTask` and `abortInFlightForItem` | `NoStrandedWork`        |
-| `MutReleaseTwice`      | call `releaseWorker` twice for one finished task                       | `WorkerAccounting`      |
+| Switch                   | Code change it mirrors                                                     | Caught by                                  |
+| ------------------------ | -------------------------------------------------------------------------- | ------------------------------------------ |
+| `MutStartAtLimit`        | `this.active.size < this.maxConcurrent` becomes `<=` in `pump`             | `RunningWithinLimit`                       |
+| `MutNoStaleGuard`        | remove the `isCurrent` check in `runTask`                                  | `NoDeliveryAfterCancel`                    |
+| `MutGuardByKey`          | `isCurrent` compares `this.active.has(key)` instead of the run's own entry | `NoDeliveryAfterCancel`                    |
+| `MutNoPumpAfterCancel`   | remove `void this.pump()` from `cancelTask` and `abortInFlightForItem`     | `NoStrandedWork`                           |
+| `MutNoPumpAfterSetLimit` | remove `void this.pump()` from `setConcurrencyLimit`                       | `NoStrandedWork`                           |
+| `MutReleaseTwice`        | call `releaseWorker` twice for one finished task                           | `WorkerAccounting`                         |
+| `MutNoSupersede`         | remove the `cancelTask` call from `addTask`                                | `ActiveRegistered` or `RunningWithinLimit` |
+| `MutCallbackInTry`       | move `callbacks.onMessage` back into the `try` that reports errors         | `NoDoubleDelivery`                         |
 
 ## When you change the covered code
 
@@ -108,17 +115,15 @@ Run `scripts/drift.sh`. It compares the covered files in `COVERED_FILES` with `S
 2. **Drift in the covered functions.** Decide whether the change alters a row of the table above. If it matches a mutation switch, run `check.sh mirror <switch>=TRUE`. Otherwise mirror it in `model/WorkerPool.tla` the same way the table does (a changed guard becomes a changed guard, a new call to `pump` becomes a new `PumpLoop` in that action), then run `check.sh all`.
 3. **The baseline now fails.** First check that the model really mirrors your change. If it does and the counterexample is a legal run of the code, you found a bug. Report it with the steps. Do not weaken an invariant or a model until it passes.
 4. **The change is intended and the invariant no longer applies.** Change the invariant and say why in the commit message.
-5. **A new way of ending a task or calling the pool.** Add an action for it and a mutation that breaks it.
+5. **A new way of ending a task or calling the pool.** Add an action for it and a mutation that breaks it, and add a test to `worker-pool-outcomes.test.ts`.
 
 Move `SYNC_COMMIT` forward only after you confirm the model describes the code at the new commit. Do not move it only to silence `drift.sh`.
-
-Removing the `this.active.has(key)` guard in `runTask` is not caught by the baseline, because assumption A1 makes that guard dead code. `check.sh mirror MutNoStaleGuard=TRUE LateResultsPossible=TRUE` shows what the guard protects against if A1 ever fails. Treat any change near that guard as a change to A1 and say so.
 
 A violation is a modeling error, not a code bug, when the trace uses a step the code cannot take. The usual cause is a guard in the code that the model leaves out, such as the idle-versus-new-worker choice in `pump`.
 
 ## Files
 
 - `model/WorkerPool.tla`, the model, with no comments. The table above is the commentary.
-- `model/*.cfg`, one TLC configuration per run. `baseline-*` must hold, `finding-*` are expected to fail.
+- `model/baseline-*.cfg`, one TLC configuration per run. Each must hold.
 - `scripts/check.sh`, runs the checks. `scripts/drift.sh`, reports covered-file drift.
 - `SYNC_COMMIT` and `COVERED_FILES`, the coverage record `drift.sh` reads.

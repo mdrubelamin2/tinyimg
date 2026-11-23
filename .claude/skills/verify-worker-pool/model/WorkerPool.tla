@@ -7,15 +7,18 @@ CONSTANTS
     MinConcurrent,
     MaxAdds,
     MaxWarmups,
-    AllowDuplicateKeys,
     ChangeLimit,
     LateResultsPossible,
     WithDestroy,
     CallbackMayThrow,
     MutStartAtLimit,
     MutNoStaleGuard,
+    MutGuardByKey,
     MutNoPumpAfterCancel,
-    MutReleaseTwice
+    MutNoPumpAfterSetLimit,
+    MutReleaseTwice,
+    MutNoSupersede,
+    MutCallbackInTry
 
 VARIABLES
     pending,
@@ -49,6 +52,19 @@ PendingIds == {pending[i] : i \in 1..Len(pending)}
 QueuedWithKey(k) == {pending[i] : i \in {j \in 1..Len(pending) : keyOf[pending[j]] = k}}
 QueuedForItem(it) == {pending[i] : i \in {j \in 1..Len(pending) : ItemOf[keyOf[pending[j]]] = it}}
 OneOrNone(a) == IF a # 0 THEN {a} ELSE {}
+
+IsCurrent(n, k) ==
+    IF MutNoStaleGuard THEN TRUE
+    ELSE IF MutGuardByKey THEN active[k] # 0
+    ELSE active[k] = n
+
+CancelEffect(S, k, kof) ==
+    LET a == S.active[k]
+        Keep(id) == kof[id] # k
+    IN [S EXCEPT !.pending = SelectSeq(@, Keep),
+                 !.active[k] = 0,
+                 !.running = @ \ OneOrNone(a),
+                 !.workers = IF a # 0 THEN @ - 1 ELSE @]
 
 Cur == [pending |-> pending, active |-> active, running |-> running,
         idle |-> idle, workers |-> workers, canCreate |-> canCreate,
@@ -109,12 +125,20 @@ AddTask ==
     /\ ~destroyed
     /\ Len(keyOf) < MaxAdds
     /\ \E k \in Keys :
-        /\ AllowDuplicateKeys \/ (active[k] = 0 /\ QueuedWithKey(k) = {})
-        /\ LET kof == Append(keyOf, k)
-               id == Len(kof)
-           IN /\ keyOf' = kof
-              /\ Commit(PumpLoop([Cur EXCEPT !.pending = Append(@, id)], limit, kof))
-    /\ UNCHANGED <<lateRunning, cancelled, delivered, limit, primed, warmupsLeft, destroyed>>
+        LET kof == Append(keyOf, k)
+            id == Len(kof)
+            isDuplicate == active[k] # 0 \/ QueuedWithKey(k) # {}
+            supersede == isDuplicate /\ ~MutNoSupersede
+            gone == QueuedWithKey(k) \cup OneOrNone(active[k])
+            S1 == IF supersede THEN PumpLoop(CancelEffect(Cur, k, keyOf), limit, keyOf) ELSE Cur
+            S2 == PumpLoop([S1 EXCEPT !.pending = Append(@, id)], limit, kof)
+        IN /\ keyOf' = kof
+           /\ cancelled' = IF supersede THEN cancelled \cup gone ELSE cancelled
+           /\ lateRunning' = IF supersede /\ LateResultsPossible
+                              THEN lateRunning \cup OneOrNone(active[k])
+                              ELSE lateRunning
+           /\ Commit(S2)
+    /\ UNCHANGED <<delivered, limit, primed, warmupsLeft, destroyed>>
 
 CancelTask ==
     /\ ~destroyed
@@ -163,7 +187,7 @@ CompleteRunning ==
     /\ ~destroyed
     /\ \E n \in running :
         LET k == keyOf[n] IN
-        IF active[k] # 0 \/ MutNoStaleGuard
+        IF IsCurrent(n, k)
         THEN /\ delivered' = [delivered EXCEPT ![n] = @ + 1]
              /\ Commit(PumpLoop([Cur EXCEPT !.running = @ \ {n},
                                             !.active[k] = 0,
@@ -177,18 +201,19 @@ CompleteThenCallbackThrows ==
     /\ CallbackMayThrow
     /\ \E n \in running :
         LET k == keyOf[n] IN
-        /\ active[k] # 0
-        /\ delivered' = [delivered EXCEPT ![n] = @ + 2]
+        /\ IsCurrent(n, k)
+        /\ delivered' = [delivered EXCEPT ![n] = @ + (IF MutCallbackInTry THEN 2 ELSE 1)]
         /\ Commit(PumpLoop([Cur EXCEPT !.running = @ \ {n},
                                        !.active[k] = 0,
-                                       !.workers = @ - 1], limit, keyOf))
+                                       !.workers = IF MutCallbackInTry THEN @ - 1 ELSE @,
+                                       !.idle = IF MutCallbackInTry THEN @ ELSE @ + 1], limit, keyOf))
     /\ UNCHANGED <<lateRunning, keyOf, cancelled, limit, primed, warmupsLeft, destroyed>>
 
 FailRunning ==
     /\ ~destroyed
     /\ \E n \in running :
         LET k == keyOf[n] IN
-        IF active[k] # 0
+        IF IsCurrent(n, k)
         THEN /\ delivered' = [delivered EXCEPT ![n] = @ + 1]
              /\ Commit(PumpLoop([Cur EXCEPT !.running = @ \ {n},
                                             !.active[k] = 0,
@@ -202,7 +227,7 @@ CompleteLate ==
     /\ \E n \in lateRunning :
         LET k == keyOf[n] IN
         /\ lateRunning' = lateRunning \ {n}
-        /\ IF active[k] # 0 \/ MutNoStaleGuard
+        /\ IF IsCurrent(n, k)
            THEN /\ delivered' = [delivered EXCEPT ![n] = @ + 1]
                 /\ Commit(PumpLoop([Cur EXCEPT !.active[k] = 0], limit, keyOf))
            ELSE /\ delivered' = delivered
@@ -228,8 +253,10 @@ SetLimit ==
     /\ \E l \in 1..MaxLimit :
         /\ l # limit
         /\ limit' = l
-    /\ UNCHANGED <<pending, active, running, lateRunning, keyOf, cancelled, delivered,
-                   idle, workers, primed, canCreate, timerArmed, warmupsLeft, destroyed>>
+        /\ IF MutNoPumpAfterSetLimit
+           THEN UNCHANGED <<pending, active, running, idle, workers, canCreate, timerArmed>>
+           ELSE Commit(PumpLoop(Cur, l, keyOf))
+    /\ UNCHANGED <<lateRunning, keyOf, cancelled, delivered, primed, warmupsLeft, destroyed>>
 
 PrimeStart ==
     /\ ~destroyed
@@ -315,6 +342,6 @@ ActiveRegistered == running = {active[k] : k \in {j \in Keys : active[j] # 0}}
 WorkerAccounting == workers >= idle + primed + Cardinality(running)
 
 NoStrandedWork ==
-    (~destroyed /\ running = {} /\ ~timerArmed /\ primed = 0) => pending = <<>>
+    (~destroyed /\ pending # <<>> /\ ActiveCount(active) < limit) => timerArmed
 
 =============================================================================

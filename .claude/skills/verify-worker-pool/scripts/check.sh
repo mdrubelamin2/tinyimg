@@ -76,23 +76,24 @@ baseline() {
   expect "limit changes at runtime" baseline-changing-limit.cfg holds
 }
 
-findings() {
-  echo "== findings: relaxed assumptions, each is expected to break one property"
-  expect "same key submitted twice" finding-duplicate-keys.cfg "violates (ActiveRegistered|RunningWithinLimit)"
-  expect "late result after cancel" finding-late-result.cfg "violates NoDeliveryAfterCancel"
-  expect "callback throws after result" finding-throwing-callback.cfg "violates NoDoubleDelivery"
-}
-
 mutations() {
   echo "== mutations: each broken variant must be caught"
   mutated_cfg baseline-limit2.cfg m1.cfg MutStartAtLimit=TRUE
   expect "pump uses <= instead of <" "$work_dir/m1.cfg" "violates RunningWithinLimit"
-  mutated_cfg baseline-limit2.cfg m2.cfg MutNoStaleGuard=TRUE LateResultsPossible=TRUE
+  mutated_cfg baseline-limit2.cfg m2.cfg MutNoStaleGuard=TRUE
   expect "stale-result guard removed" "$work_dir/m2.cfg" "violates NoDeliveryAfterCancel"
-  mutated_cfg baseline-limit1.cfg m3.cfg MutNoPumpAfterCancel=TRUE
-  expect "no pump after cancel" "$work_dir/m3.cfg" "violates NoStrandedWork"
-  mutated_cfg baseline-limit2.cfg m4.cfg MutReleaseTwice=TRUE
-  expect "worker released twice" "$work_dir/m4.cfg" "violates WorkerAccounting"
+  mutated_cfg baseline-limit2.cfg m3.cfg MutGuardByKey=TRUE
+  expect "stale-result guard checks the key, not the run" "$work_dir/m3.cfg" "violates NoDeliveryAfterCancel"
+  mutated_cfg baseline-limit1.cfg m4.cfg MutNoPumpAfterCancel=TRUE
+  expect "no pump after cancel" "$work_dir/m4.cfg" "violates NoStrandedWork"
+  mutated_cfg baseline-changing-limit.cfg m5.cfg MutNoPumpAfterSetLimit=TRUE
+  expect "no pump after the limit is raised" "$work_dir/m5.cfg" "violates NoStrandedWork"
+  mutated_cfg baseline-limit2.cfg m6.cfg MutReleaseTwice=TRUE
+  expect "worker released twice" "$work_dir/m6.cfg" "violates WorkerAccounting"
+  mutated_cfg baseline-limit2.cfg m7.cfg MutNoSupersede=TRUE
+  expect "same key submitted twice runs both" "$work_dir/m7.cfg" "violates (ActiveRegistered|RunningWithinLimit)"
+  mutated_cfg baseline-limit2.cfg m8.cfg MutCallbackInTry=TRUE
+  expect "result callback inside the error handler's try" "$work_dir/m8.cfg" "violates NoDoubleDelivery"
 }
 
 mirror() {
@@ -112,11 +113,10 @@ trace() {
 ensure_jar
 case "${1:-baseline}" in
   baseline) baseline ;;
-  findings) findings ;;
   mutations) mutations ;;
-  all) baseline; findings; mutations ;;
+  all) baseline; mutations ;;
   trace) trace "${2:?usage: check.sh trace <cfg file name inside model/>}" ;;
   mirror) shift; mirror "$@" ;;
-  *) echo "usage: check.sh [baseline|findings|mutations|all|trace <cfg>|mirror Const=Value...]" >&2; exit 2 ;;
+  *) echo "usage: check.sh [baseline|mutations|all|trace <cfg>|mirror Const=Value...]" >&2; exit 2 ;;
 esac
 exit "$failures"
