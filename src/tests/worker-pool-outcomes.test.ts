@@ -133,6 +133,10 @@ describe('WorkerPool task outcomes', () => {
     await settle()
 
     expect(pool.activeCount).toBe(1)
+    const started = workers.filter((worker) => worker.postMessage.mock.calls.length > 0)
+    expect(started).toHaveLength(2)
+    expect(started.filter((worker) => worker.terminate.mock.calls.length > 0)).toHaveLength(1)
+
     comlink.optimizations[0]!.resolve(result())
     await settle()
     expect(callbacks.onMessage).not.toHaveBeenCalled()
