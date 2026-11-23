@@ -77,14 +77,7 @@ test.describe('TinyIMG Basic Flow', () => {
     await expect(page.getByText('SVG Processing Format')).toBeVisible()
   })
 
-  test('custom formats × custom sizes yields multiple download chips', async ({
-    browserName,
-    page,
-  }) => {
-    test.skip(
-      browserName === 'webkit',
-      'WebKit often does not finish dual AVIF+WebP WASM encodes within CI timeouts',
-    )
+  test('custom formats × custom sizes yields multiple download chips', async ({ page }) => {
     test.setTimeout(120_000)
     const filePath = path.join(process.cwd(), 'test-images', 'png-1.png')
     if (!fs.existsSync(filePath)) return

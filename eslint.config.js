@@ -102,5 +102,9 @@ export default defineConfig([
       },
     },
   },
+  {
+    files: ['src/components/results/VirtualizedQueueTableBody.tsx'],
+    rules: { 'react-hooks/incompatible-library': 'off' },
+  },
   eslintConfigPrettier,
 ])

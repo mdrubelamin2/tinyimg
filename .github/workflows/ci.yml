@@ -28,7 +28,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Install Playwright browsers
-        run: bunx playwright install --with-deps chromium
+        run: bunx playwright install --with-deps chromium firefox webkit
 
       - name: Lint
         run: bun run lint
@@ -45,8 +45,11 @@ jobs:
       - name: Build
         run: bun run build
 
+      - name: End-to-end tests
+        run: bun run test:e2e
+
+      - name: Size ceilings and exported outputs
+        run: bun run test:e2e:benchmark
+
       - name: Quality gates
         run: bun run test:quality
-
-      - name: End-to-end tests
-        run: bun run test:e2e --project=chromium --project=mobile-chrome
