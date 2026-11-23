@@ -27,6 +27,19 @@ else
 fi
 server_pid=$!
 
+kill_tree() {
+  for child in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$child"; done
+  kill "$1" 2>/dev/null || true
+}
+stop_on_failure() {
+  status=$?
+  if [ "$status" -ne 0 ]; then
+    kill_tree "$server_pid"
+    echo "launch failed, server stopped, evidence kept in $run_dir/evidence" >&2
+  fi
+}
+trap stop_on_failure EXIT
+
 {
   echo "pid=$server_pid"
   echo "port=$port"
@@ -53,6 +66,8 @@ done
 }
 
 bun "$skill_dir/scripts/drive.mjs" --base "$base_url" --feature warm --out "$run_dir/evidence" >/dev/null
+
+trap - EXIT
 
 echo "RUN_DIR=$run_dir"
 echo "BASE_URL=$base_url"
