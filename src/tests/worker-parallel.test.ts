@@ -6,8 +6,10 @@ import { WorkerPool, type WorkerPoolCallbacks } from '../workers/worker-pool-v2'
 
 // Mock Worker
 class MockWorker {
+  addEventListener = vi.fn()
   onmessage: ((ev: MessageEvent) => void) | null = null
   postMessage = vi.fn()
+  removeEventListener = vi.fn()
   terminate = vi.fn()
 }
 

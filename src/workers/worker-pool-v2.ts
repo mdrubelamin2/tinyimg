@@ -95,6 +95,10 @@ export class WorkerPool {
   }
 
   addTask(task: Task): void {
+    const key = taskKey(task)
+    if (this.active.has(key) || this.pending.some((queued) => taskKey(queued) === key)) {
+      this.cancelTask(key)
+    }
     this.pending.push(task)
     void this.pump()
   }
@@ -144,6 +148,7 @@ export class WorkerPool {
     this.minConcurrent = min
     this.maxConcurrent = max
     this.callbacks.onActiveCountChange?.(this.activeCount)
+    void this.pump()
   }
 
   async warmup(): Promise<void> {
@@ -269,11 +274,14 @@ export class WorkerPool {
       activeEntry.port = port1
     }
 
+    const isCurrent = () => this.active.get(key) === activeEntry
+
     const cleanup = () => {
       port1.close()
+      if (!isCurrent()) return
       this.activeWorkers.delete(key)
-      const isHadTask = this.active.delete(key)
-      if (isHadTask) this.notifyActiveChange()
+      this.active.delete(key)
+      this.notifyActiveChange()
     }
 
     const handleError = () => {
@@ -284,6 +292,14 @@ export class WorkerPool {
       void this.pump()
     }
 
+    const onWorkerError = () => {
+      if (!isCurrent()) return
+      console.error('Optimizer worker raised an error event')
+      handleError()
+    }
+    workerEntry.worker.addEventListener('error', onWorkerError)
+
+    let result: WorkerOutbound
     try {
       workerEntry.worker.postMessage({ port: port2, type: 'TASK_START' }, [port2])
       const proxy = Comlink.wrap<OptimizerAPI>(port1)
@@ -294,24 +310,30 @@ export class WorkerPool {
         options: task.options,
       }
 
-      const result = await proxy.optimize(payload)
+      result = await proxy.optimize(payload)
       proxy[Comlink.releaseProxy]()
       port1.close()
-
-      if (!this.active.has(key)) {
-        this.releaseWorker(workerEntry)
-        return
-      }
-
-      this.callbacks.onMessage(0, result)
-      cleanup()
-      this.releaseWorker(workerEntry)
-      void this.pump()
     } catch (error) {
-      if (this.active.get(key)) {
+      if (isCurrent()) {
         console.error('Failed to run optimize task via Comlink', error)
         handleError()
       }
+      return
+    } finally {
+      workerEntry.worker.removeEventListener('error', onWorkerError)
+    }
+
+    if (!isCurrent()) {
+      this.releaseWorker(workerEntry)
+      return
+    }
+
+    try {
+      this.callbacks.onMessage(0, result)
+    } finally {
+      cleanup()
+      this.releaseWorker(workerEntry)
+      void this.pump()
     }
   }
 
