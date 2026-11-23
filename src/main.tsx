@@ -27,7 +27,7 @@ void (async () => {
 
   // Register the Service Worker for ZIP streaming and PWA features
   if ('serviceWorker' in navigator) {
-    const swUrl = '/sw.js'
+    const swUrl = import.meta.env.DEV ? '/dev-sw.js?dev-sw' : '/sw.js'
 
     // The controllerchange event fires when a new service worker takes over
     navigator.serviceWorker.addEventListener('controllerchange', () => {

@@ -31,7 +31,9 @@ export default function App() {
 
   useKeyboardShortcuts({
     onDownload: hasFinishedItems ? downloadAll : undefined,
-    onEscape: preview$.peek() ? () => preview$.set(null) : undefined,
+    onEscape: () => {
+      if (preview$.peek()) preview$.set(null)
+    },
   })
 
   return (

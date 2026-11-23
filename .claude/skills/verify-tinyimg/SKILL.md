@@ -13,13 +13,13 @@ Run everything from the repo root. Needs Bun and the Playwright Chromium build (
 
 ```sh
 .claude/skills/verify-tinyimg/scripts/launch.sh dev     # most features
-.claude/skills/verify-tinyimg/scripts/launch.sh prod    # downloads and service worker features
+.claude/skills/verify-tinyimg/scripts/launch.sh prod    # the built bundle and its real service worker
 ```
 
 It prints two lines, `RUN_DIR=...` and `BASE_URL=...`. Keep both, every other script takes `RUN_DIR`.
 
 - **dev** serves the Vite dev server over plain HTTP (the script sets `CI=true`, because without it the repo serves HTTPS through mkcert, which needs a trusted local CA). It picks a free port, so several runs can coexist.
-- **prod** runs `bun run build` and then `vite preview` on a free port. Use it for anything that needs the service worker. The dev server cannot register `/sw.js`, so Download All fails there.
+- **prod** runs `bun run build` and then `vite preview` on a free port. Use it to verify the built bundle and the real `/sw.js`. The dev server also registers a service worker (`/dev-sw.js?dev-sw`), so features work on both.
 - Both start from an empty state. The app has no seed data and stores nothing server side.
 - Ready means the page answers HTTP 200 and the driver has loaded it once to warm Vite's dependency cache. Without that warm-up, the first browser load after a cache clear fails, which is a known cold-start problem.
 - Evidence and logs go to `$RUN_DIR/evidence`, under `$TMPDIR/tinyimg-verify/`, outside the repo.
@@ -45,7 +45,7 @@ Features, each is also described in `features/`.
 | `intake-optimize` | dev or prod | files dropped in are optimized and listed with savings    |
 | `preview-compare` | dev or prod | the before/after preview opens and closes                 |
 | `config-apply`    | dev or prod | changing formats and sizes re-optimizes with more results |
-| `downloads`       | prod        | a single result and the batch ZIP download as real files  |
+| `downloads`       | dev or prod | a single result and the batch ZIP download as real files  |
 | `theme-faq`       | dev or prod | dark mode and the FAQ accordion work                      |
 | `warm`            | dev or prod | the shell renders, used by `launch.sh`                    |
 
@@ -68,7 +68,7 @@ Proof standards for a report.
 - Use the real user path, which here means dropping files in the file input and clicking real buttons. Do not call store setters or workers from the page.
 - Capture the action and the result. A savings percentage on a row is the result, the screenshot before and after is the action.
 - Check side effects next to what is visible. A download chip is not proof, a downloaded file with bytes is. Open the ZIP magic bytes and size.
-- Console errors are evidence too. On `prod` the expected count is zero. On `dev` the service worker registration error `unsupported MIME type ('text/html')` is expected and is not a regression.
+- Console errors are evidence too. On `prod` the expected count is zero. The same holds on `dev` now that its service worker registers. A service worker registration error on either mode is a regression.
 - No mocks. Optimization runs in the browser, so there is no external system to isolate.
 
 ## Cleanup
@@ -85,7 +85,6 @@ Each run gets its own port and run directory, so two runs can coexist. They shar
 
 ## Known gotchas
 
-- Escape does not close the preview, on `main` as well. `preview-compare` uses the Close button.
 - The repo's own `src/tests/e2e/basic.spec.ts` expects FAQ and hero text that no longer exists. Do not copy its strings.
 - Playwright's config needs `CI=true` to use HTTP. The launch script sets it for the server, the driver is independent of that config.
 - Firefox and WebKit are not driven by this skill.

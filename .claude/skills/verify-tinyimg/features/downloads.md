@@ -15,7 +15,7 @@ A user saves one optimized result by clicking its chip, or all results at once a
 
 ## Driving it with the drive script
 
-Preconditions: a launched instance, use `launch.sh prod`. The ZIP needs the service worker.
+Preconditions: a launched instance. Both `dev` and `prod` register a service worker, run it on `prod` as well to cover the built `/sw.js`.
 
 - Command: `drive.mjs --feature downloads`. It adds `png-1.png` and `svg-vector.svg`, clicks the first chip in the first row, then clicks `Download all as ZIP`.
 - Pass state: the single download has bytes, the ZIP has bytes and starts with `PK`. The ZIP is copied to `downloads-batch.zip` in the evidence folder.
@@ -23,7 +23,7 @@ Preconditions: a launched instance, use `launch.sh prod`. The ZIP needs the serv
 
 ## Gotchas
 
-- On `launch.sh dev` the ZIP step fails by design. The dev server answers `/sw.js` with HTML, so the service worker never registers.
+- On `dev` the worker is served at `/dev-sw.js?dev-sw`. A registration error there means `src/main.tsx` or `src/sw.ts` regressed.
 - The Ctrl or Cmd plus S shortcut is not driven.
 - The ZIP request shows as aborted in the network log. That is how a download looks, not an error.
 - The first load after a production service worker installs reloads the page once. The driver waits for the worker before acting.

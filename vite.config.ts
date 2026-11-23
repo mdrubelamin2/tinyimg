@@ -55,6 +55,7 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: ['@resvg/resvg-wasm'],
+    include: ['@jsquash/resize', 'svgo'],
   },
   plugins: [
     ...(mkcertPlugin ? [mkcertPlugin] : []),

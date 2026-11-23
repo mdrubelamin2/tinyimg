@@ -26,20 +26,55 @@ test.describe('TinyIMG Basic Flow', () => {
     })
   })
 
+  test('Escape closes the preview', async ({ page }) => {
+    const filePath = path.join(process.cwd(), 'test-images', 'png-1.png')
+    if (!fs.existsSync(filePath)) return
+    await page.locator('input[type="file"]').setInputFiles(filePath)
+    const row = page.locator('[data-testid^="queue-row-"]').first()
+    await expect(row.getByRole('button', { name: /^Download / })).toHaveCount(1, {
+      timeout: E2E_OPTIMIZATION_TIMEOUT_MS,
+    })
+
+    await page.getByRole('button', { name: /^Preview / }).click()
+    const closeButton = page.getByRole('button', { name: 'Close preview' })
+    await expect(closeButton).toBeVisible()
+
+    await page.keyboard.press('Escape')
+    await expect(closeButton).toHaveCount(0)
+  })
+
+  test('Download All streams a ZIP through the service worker', async ({ page }) => {
+    const filePath = path.join(process.cwd(), 'test-images', 'png-1.png')
+    if (!fs.existsSync(filePath)) return
+    await page.locator('input[type="file"]').setInputFiles(filePath)
+    const row = page.locator('[data-testid^="queue-row-"]').first()
+    await expect(row.getByRole('button', { name: /^Download / })).toHaveCount(1, {
+      timeout: E2E_OPTIMIZATION_TIMEOUT_MS,
+    })
+
+    const downloadPromise = page.waitForEvent('download')
+    await page.getByRole('button', { name: 'Download all as ZIP' }).click()
+    const download = await downloadPromise
+
+    expect(download.suggestedFilename()).toMatch(/\.zip$/)
+    const zipPath = await download.path()
+    expect(fs.readFileSync(zipPath).subarray(0, 2).toString('latin1')).toBe('PK')
+  })
+
   test('should have the correct title', async ({ page }) => {
     await expect(page).toHaveTitle(/TinyIMG/)
   })
 
   test('should show the dropzone and hero section', async ({ page }) => {
-    await expect(page.getByText(/Industrial grade optimization/)).toBeVisible()
-    await expect(page.getByText(/Drop anywhere on the page or paste/i)).toBeVisible()
+    await expect(page.getByText('Drop images or folders here')).toBeVisible()
+    await expect(page.getByText(/Paste directly or drag entire folders/)).toBeVisible()
   })
 
   test('should show the config panel', async ({ page }) => {
-    await expect(page.getByText('Config')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Configuration' })).toBeVisible()
     await expect(page.getByText('Output Formats')).toBeVisible()
-    await expect(page.getByText('Output sizes')).toBeVisible()
-    await expect(page.getByText('SVG Internal Data')).toBeVisible()
+    await expect(page.getByText('Target Dimensions')).toBeVisible()
+    await expect(page.getByText('SVG Processing Format')).toBeVisible()
   })
 
   test('custom formats × custom sizes yields multiple download chips', async ({
@@ -75,6 +110,6 @@ test.describe('TinyIMG Basic Flow', () => {
   })
 
   test('should render FAQ file-size entry', async ({ page }) => {
-    await expect(page.getByText('What is the file size limit?')).toBeVisible()
+    await expect(page.getByText('Are there any file size limits?')).toBeVisible()
   })
 })

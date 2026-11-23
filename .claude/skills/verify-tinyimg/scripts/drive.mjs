@@ -202,6 +202,14 @@ async function previewCompare() {
   await page.waitForTimeout(1200)
   await shot('open')
   record('preview opens', (await close.count()) > 0)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(400)
+  record('Escape closes the preview', (await close.count()) === 0)
+  await page
+    .getByRole('button', { name: /^Preview / })
+    .first()
+    .click()
+  await close.waitFor({ timeout: 10_000 })
   await close.click()
   await page.waitForTimeout(400)
   record('Close preview button closes it', (await close.count()) === 0)
@@ -252,7 +260,7 @@ async function downloads() {
     record(
       'Download All produces a zip',
       false,
-      `${String(error.message).split('\n')[0]} (needs a production build, the dev server has no service worker)`,
+      `${String(error.message).split('\n')[0]} (the service worker did not stream the ZIP)`,
     )
   }
 }
