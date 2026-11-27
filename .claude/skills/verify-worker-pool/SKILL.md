@@ -64,7 +64,7 @@ Three hazards were found by an earlier version of this model and are fixed in `w
 
 - **A1.** A cancelled worker is terminated, so its result usually never arrives. The model allows a late arrival anyway and the code is safe against it.
 - **A2.** The pool callbacks may throw `onMessage`. `onError` and `onActiveCountChange` are assumed not to throw.
-- **A3.** A worker that dies with no error event at all still holds its slot forever. This is not modeled and is a real gap.
+- **A3.** A worker that dies with no error event is failed by a watchdog after `WORKER_UNRESPONSIVE_TIMEOUT_MS` (the task timeout plus 30 seconds). The model treats that as `FailRunning` and does not model time.
 - **A4.** The two stagger delays, `MIN_WORKER_STAGGER_MS` and `DYNAMIC_SCALE_DELAY_MS`, are one abstract "enough time has passed" flag, `canCreate`, and the real timer is `timerArmed`. Real delays never stall less than the model does.
 - **A5.** Idle workers are interchangeable, and `terminate()` of a busy worker removes exactly that worker.
 
@@ -76,23 +76,23 @@ The coordinator's scheduling in `processNextAsync` (capacity math, the `await` g
 
 Line numbers are at the sync commit, in `src/workers/worker-pool-v2.ts` unless a file is named.
 
-| Model action or definition        | Code                                                                                                                             |
-| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `AddTask`, `CancelEffect`         | `addTask` L97-104, which cancels a queued or running task with the same key first. Called from `worker-coordinator.ts`           |
-| `PumpLoop`, `Step`, `HasCapacity` | `pump` L190-247. Loop condition L195, idle-worker reuse, stagger timer around L223, new worker below it                          |
-| `CancelTask`                      | `cancelTask` L106-122 with `terminateWorkerForTask` L340-351, called from `image-store.ts`                                       |
-| `RemoveTasksForItem`              | `removeTasksForItem` L142-144, called from `image-store.ts`                                                                      |
-| `AbortInFlightForItem`            | `abortInFlightForItem` L79-95, called from `image-store.ts`                                                                      |
-| `IsCurrent`, `CompleteRunning`    | `runTask` L267-338. `isCurrent` L277, the stale check L326, the callback in `try` and `finally` L331-337                         |
-| `FailRunning`                     | `runTask` catch L316, the worker `error` listener L295-300, `handleError` L287                                                   |
-| `CompleteThenCallbackThrows`      | `runTask` L331-337, the callback and its `finally`                                                                               |
-| `CompleteLate`                    | results arriving after a cancel, rejected by `isCurrent`                                                                         |
-| `TimerFire`                       | timer armed in `pump`                                                                                                            |
-| `SetLimit`                        | `setConcurrencyLimit` L146-152, which now pumps. Called from `cpu-pressure.ts`, currently disabled by `OBSERVE_PRESSURE = false` |
-| `PrimeStart`, `PrimeDone`         | `warmup` L154 and `primeWasmIdleWorker` L164, called from `session-bootstrap.ts`                                                 |
-| `IdleExpire`                      | idle timeout in `releaseWorker` L250-265                                                                                         |
-| `Destroy`                         | `destroy` L124-140, called from `destroyPool` in `worker-coordinator.ts`                                                         |
-| Callback wiring                   | `getPool` in `worker-coordinator.ts`                                                                                             |
+| Model action or definition        | Code                                                                                                                                                                       |
+| --------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `AddTask`, `CancelEffect`         | `addTask` L305-312, which cancels a queued or running task with the same key first. Called from `worker-coordinator.ts`                                                    |
+| `PumpLoop`, `Step`, `HasCapacity` | `pump` L110-168. Loop condition L115, idle-worker reuse, stagger timer around L143, new worker below it                                                                    |
+| `CancelTask`                      | `cancelTask` L314-330 with `terminateWorkerForTask` L266-277, called from `image-store.ts`                                                                                 |
+| `RemoveTasksForItem`              | `removeTasksForItem` L350-352, called from `image-store.ts`                                                                                                                |
+| `AbortInFlightForItem`            | `abortInFlightForItem` L287-303, called from `image-store.ts`                                                                                                              |
+| `IsCurrent`, `CompleteRunning`    | `runTask` L187-264. `isCurrent` L197, the stale check L252, `cleanup` then the callback in `try` and `finally` L257-263                                                    |
+| `FailRunning`                     | `runTask` catch L241, the worker `error` listener L215-220, the silent-worker watchdog L221-226, `handleError` L207                                                        |
+| `CompleteThenCallbackThrows`      | `runTask` L257-263, the callback and its `finally`                                                                                                                         |
+| `CompleteLate`                    | results arriving after a cancel, rejected by `isCurrent`                                                                                                                   |
+| `TimerFire`                       | timer armed in `pump`                                                                                                                                                      |
+| `SetLimit`                        | `setConcurrencyLimit` L354-360, which now pumps. Called from `cpu-pressure.ts`, currently disabled by `IS_OBSERVE_PRESSURE = false`                                        |
+| `PrimeStart`, `PrimeDone`         | `warmup` L362-368, which now settles after every priming settles, and `primeWasmIdleWorker` L75, which fails on a worker `error` event, called from `session-bootstrap.ts` |
+| `IdleExpire`                      | idle timeout in `releaseWorker` L170-185                                                                                                                                   |
+| `Destroy`                         | `destroy` L332-348, called from `destroyPool` in `worker-coordinator.ts`                                                                                                   |
+| Callback wiring                   | `getPool` in `worker-coordinator.ts`                                                                                                                                       |
 
 Mutation switches in the model. Each mirrors one code change and must fail a specific invariant. `check.sh mutations` runs all eight.
 

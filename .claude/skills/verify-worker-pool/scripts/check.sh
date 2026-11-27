@@ -13,15 +13,25 @@ trap 'rm -rf "$work_dir"' EXIT
 ensure_jar() {
   command -v java >/dev/null || { echo "java is required (Java 11 or newer)" >&2; exit 2; }
   mkdir -p "$cache_dir"
-  if [ ! -f "$jar" ]; then
-    curl -fsSL -o "$jar" "https://github.com/tlaplus/tlaplus/releases/download/v$tla_version/tla2tools.jar"
-  fi
-  actual="$(shasum -a 256 "$jar" | awk '{print $1}')"
-  if [ "$actual" != "$tla_sha256" ]; then
-    echo "tla2tools.jar checksum mismatch: $actual" >&2
+  if [ -f "$jar" ]; then
+    [ "$(shasum -a 256 "$jar" | awk '{print $1}')" = "$tla_sha256" ] && return 0
+    echo "cached tla2tools.jar failed its checksum, downloading it again" >&2
     rm -f "$jar"
+  fi
+  local part actual
+  part="$(mktemp "$cache_dir/tla2tools-$tla_version.XXXXXX")"
+  if ! curl -fsSL -o "$part" "https://github.com/tlaplus/tlaplus/releases/download/v$tla_version/tla2tools.jar"; then
+    rm -f "$part"
+    echo "tla2tools.jar download failed" >&2
     exit 2
   fi
+  actual="$(shasum -a 256 "$part" | awk '{print $1}')"
+  if [ "$actual" != "$tla_sha256" ]; then
+    rm -f "$part"
+    echo "tla2tools.jar checksum mismatch: $actual" >&2
+    exit 2
+  fi
+  mv "$part" "$jar"
 }
 
 run_tlc() {
