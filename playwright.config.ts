@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = process.env.PORT || '5173'
+const isPreview = process.env.E2E_TARGET === 'preview'
+const serverCommand = isPreview
+  ? `bun run preview --host 127.0.0.1 --port ${PORT} --strictPort`
+  : 'bun run dev'
 
 export default defineConfig({
   forbidOnly: !!process.env.CI,
@@ -45,7 +49,7 @@ export default defineConfig({
     trace: 'on-first-retry',
   },
   webServer: {
-    command: 'bun run dev',
+    command: serverCommand,
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,
     url: `http://127.0.0.1:${PORT}`,

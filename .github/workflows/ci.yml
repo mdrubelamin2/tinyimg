@@ -5,12 +5,21 @@ on:
     branches: ['**']
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   quality:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # 6 projects x (8 e2e + 5 benchmark) at workers 1, about 40 to 45 min of browser time,
+    # plus about 10 min for install, lint, build and the chromium preview run.
+    timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -18,7 +27,7 @@ jobs:
           bun-version: 1.4.4
 
       - name: Cache Bun packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.bun/install/cache
           key: bun-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -27,8 +36,20 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Install Playwright browsers
-        run: bunx playwright install --with-deps chromium firefox webkit
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install Playwright browsers and system dependencies
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: bunx --no-install playwright install --with-deps chromium firefox webkit
+
+      - name: Install Playwright system dependencies
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: bunx --no-install playwright install-deps chromium firefox webkit
 
       - name: Lint
         run: bun run lint
@@ -48,8 +69,24 @@ jobs:
       - name: End-to-end tests
         run: bun run test:e2e
 
+      - name: End-to-end tests against the production build
+        run: bunx --no-install playwright test src/tests/e2e/basic.spec.ts src/tests/e2e/offline.spec.ts
+        env:
+          E2E_TARGET: preview
+
       - name: Size ceilings and exported outputs
         run: bun run test:e2e:benchmark
 
       - name: Quality gates
         run: bun run test:quality
+
+      - name: Upload Playwright report and traces
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 7

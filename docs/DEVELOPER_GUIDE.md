@@ -129,3 +129,18 @@ Playwright runs automated benchmarks in `src/tests/e2e/benchmarking.spec.ts`, me
 3. Update `src/workers/optimizer-wasm.ts` to include the new encoder/decoder.
 4. Add the output format to `src/constants/formats.ts`.
 5. Run `bun run test:quality` to verify the new codec's fidelity.
+
+---
+
+## Known dependency notices
+
+`eslint-plugin-react` (7.37.5) and `eslint-plugin-jsx-a11y` (6.10.2) are the latest releases and their peer ranges stop at ESLint 9, while this repo runs ESLint 10. Both work with ESLint 10 today (`bun run lint` passes), so the peer warning from `bun install` is expected. Recheck for releases that declare ESLint 10 when upgrading either plugin.
+
+## Production-build end-to-end run
+
+`E2E_TARGET=preview` makes Playwright serve `vite preview` instead of `vite dev`, so the production bundle and service worker are exercised:
+
+```bash
+bun run build
+CI=true E2E_TARGET=preview bunx --no-install playwright test src/tests/e2e/basic.spec.ts src/tests/e2e/offline.spec.ts
+```

@@ -89,6 +89,17 @@ bun run test:e2e
 bun run test:quality
 ```
 
+## Releasing
+
+Releases are cut by semantic-release and need real Node (>=26.13). `bun run` shims `node` to Bun (see `bunfig.toml`), so do not run it through a package script. Run it directly:
+
+```bash
+sh scripts/release.sh --dry-run
+sh scripts/release.sh
+```
+
+The version lives in git tags and `CHANGELOG.md`; `package.json` is not bumped.
+
 ## Testing policy
 
 - Unit tests: `src/tests/*.test.ts` (Vitest)

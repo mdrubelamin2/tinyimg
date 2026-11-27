@@ -85,7 +85,7 @@ Open `http://localhost:5174`.
 
 | Script                 | Description                            |
 | :--------------------- | :------------------------------------- |
-| `bun run build`        | Production build (`tsc` + Vite).       |
+| `bun run build`        | Production build (`bun check` + Vite). |
 | `bun run test`         | Run unit tests (Vitest).               |
 | `bun run test:e2e`     | Run Playwright smoke tests.            |
 | `bun run test:quality` | Run raster + SVG quality gates (SSIM). |

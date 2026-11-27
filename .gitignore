@@ -15,10 +15,6 @@ dist-ssr/
 # --- Logs & Debug ---
 logs/
 *.log
-npm-debug.log*
-yarn-debug.log*
-pnpm-debug.log*
-lerna-debug.log*
 
 # --- Testing & Quality ---
 coverage/
@@ -37,12 +33,3 @@ test-output/
 .DS_Store
 *.suo
 *.sw?
-
-# --- Infrastructure ---
-.next/
-.vercel/
-.turbo/
-
-# --- Serwist ---
-public/sw*
-public/swe-worker*
