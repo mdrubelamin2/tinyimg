@@ -5,7 +5,7 @@
  * App "display" mode may ship ~2× embeds; this script resizes optimized pixels to ref size before SSIM.
  * Run after E2E exports to test-output. See docs/ACCEPTANCE-CRITERIA.md.
  *
- * Usage: node scripts/quality-gate-svg.mjs <originalsDir> <optimizedDir>
+ * Usage: bun scripts/quality-gate-svg.mjs <originalsDir> <optimizedDir>
  */
 
 import fs from 'fs'
@@ -135,7 +135,7 @@ async function main() {
   const optimizedDir = process.argv[3]
 
   if (!optimizedDir || !fs.existsSync(originalsDir)) {
-    console.error('Usage: node scripts/quality-gate-svg.mjs <originalsDir> <optimizedDir>')
+    console.error('Usage: bun scripts/quality-gate-svg.mjs <originalsDir> <optimizedDir>')
     process.exit(1)
   }
   if (!fs.existsSync(optimizedDir)) {
@@ -146,8 +146,10 @@ async function main() {
 
   const svgFiles = listSvgFilesRecursive(originalsDir)
   if (svgFiles.length === 0) {
-    console.log('No SVG originals found. Skipping SVG gate.')
-    process.exit(0)
+    console.error(
+      `No SVG originals found in ${originalsDir}. Check the originals path (test-images contains SVG fixtures).`,
+    )
+    process.exit(1)
   }
 
   const optFiles = fs.readdirSync(optimizedDir)

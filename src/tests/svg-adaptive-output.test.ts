@@ -6,78 +6,93 @@ import { processSvg } from '@/workers/svg-pipeline'
 
 // Define ImageData mock globally for node environment
 if (globalThis.ImageData === undefined) {
-  ;(globalThis as any).ImageData = class ImageData {
-    data: Uint8ClampedArray
-    height: number
-    width: number
-    constructor(data: Uint8ClampedArray, width: number, height: number) {
-      this.data = data
-      this.width = width
-      this.height = height
-    }
-  }
+  vi.stubGlobal(
+    'ImageData',
+    class ImageData {
+      data: Uint8ClampedArray
+      height: number
+      width: number
+      constructor(data: Uint8ClampedArray, width: number, height: number) {
+        this.data = data
+        this.width = width
+        this.height = height
+      }
+    },
+  )
 }
 
 // Mock dependencies that involve heavy lifting or browser APIs
 if (globalThis.File === undefined) {
-  ;(globalThis as any).File = class File {
-    bits: any[]
-    name: string
-    options: any
-    constructor(bits: any[], name: string, options: any) {
-      this.bits = bits
-      this.name = name
-      this.options = options
-    }
-    async text() {
-      return this.bits.join('')
-    }
-  }
+  vi.stubGlobal(
+    'File',
+    class File {
+      bits: any[]
+      name: string
+      options: any
+      constructor(bits: any[], name: string, options: any) {
+        this.bits = bits
+        this.name = name
+        this.options = options
+      }
+      async text() {
+        return this.bits.join('')
+      }
+    },
+  )
 }
 
 if (globalThis.Blob === undefined) {
-  ;(globalThis as any).Blob = class Blob {
-    bits: any[]
-    options: any
-    constructor(bits: any[], options: any) {
-      this.bits = bits
-      this.options = options
-    }
-    async text() {
-      return this.bits.join('')
-    }
-  }
+  vi.stubGlobal(
+    'Blob',
+    class Blob {
+      bits: any[]
+      options: any
+      constructor(bits: any[], options: any) {
+        this.bits = bits
+        this.options = options
+      }
+      async text() {
+        return this.bits.join('')
+      }
+    },
+  )
 }
 
 if (globalThis.createImageBitmap === undefined) {
-  ;(globalThis as any).createImageBitmap = vi.fn(async () => ({
-    close: () => {},
-    height: 100,
-    width: 100,
-  }))
+  vi.stubGlobal(
+    'createImageBitmap',
+    vi.fn(async () => ({
+      close: () => {},
+      height: 100,
+      width: 100,
+    })),
+  )
 }
 
 if ((globalThis as any).OffscreenCanvas === undefined) {
-  ;(globalThis as any).OffscreenCanvas = class OffscreenCanvas {
-    height: number
-    width: number
-    constructor(width: number, height: number) {
-      this.width = width
-      this.height = height
-    }
-    getContext() {
-      return {
-        drawImage: () => {},
-        getImageData: (_x: number, _y: number, w: number, h: number) => {
-          return new (globalThis as any).ImageData(new Uint8ClampedArray(w * h * 4), w, h)
-        },
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class OffscreenCanvas {
+      height: number
+      width: number
+      constructor(width: number, height: number) {
+        this.width = width
+        this.height = height
       }
-    }
-  }
+      getContext() {
+        return {
+          drawImage: () => {},
+          getImageData: (_x: number, _y: number, w: number, h: number) => {
+            return new (globalThis as any).ImageData(new Uint8ClampedArray(w * h * 4), w, h)
+          },
+        }
+      }
+    },
+  )
 }
 
 if (globalThis.TextEncoder === undefined) {
-  ;(globalThis as any).TextEncoder = NodeTextEncoder
+  vi.stubGlobal('TextEncoder', NodeTextEncoder)
 }
 vi.mock('@/lib/optimizer/svg-optimizer', () => ({
   optimizeSvg: vi.fn(async (text: string) => {

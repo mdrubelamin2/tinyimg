@@ -39,8 +39,8 @@ export async function encodePngWithPreset(
     const data = await encodePngQuantized(imageData, pTry, qMin, qMax)
     return { data, lossless: false }
   } catch (error) {
-    const msg = toErrorMessage(error, '')
-    if (msg.includes('QualityTooLow')) {
+    const message = toErrorMessage(error, '')
+    if (message.includes('QualityTooLow')) {
       const data = await encodePngQuantized(imageData, pTry, 0, 100)
       return { data, lossless: false }
     }

@@ -220,11 +220,7 @@ export async function collectItemsFromFiles(
   source: IntakeUploadSource,
   ctx: IntakeContext,
 ): Promise<CollectIntakeResult> {
-  const entries: CollectIntakeEntry[] = []
-  for await (const ent of iterateIntakeEntries(source, ctx)) {
-    entries.push(ent)
-  }
-  return { entries }
+  return { entries: await Array.fromAsync(iterateIntakeEntries(source, ctx)) }
 }
 
 export function intakeEntriesToItems(entries: CollectIntakeEntry[]): ImageItem[] {
@@ -384,15 +380,15 @@ async function createValidatedItem(
         detectedMime = mimeByFormat(result.type)
 
         if (dimensions.width * dimensions.height > MAX_PIXELS) {
-          const errEnt = createErrorCollectEntry(
+          const errorEnt = createErrorCollectEntry(
             file,
             `Image dimensions too large (max ${Math.round(MAX_PIXELS / 1_000_000)} megapixels)`,
             ctx.createItem,
             intakeKind,
           )
-          errEnt.item.width = dimensions.width
-          errEnt.item.height = dimensions.height
-          return errEnt
+          errorEnt.item.width = dimensions.width
+          errorEnt.item.height = dimensions.height
+          return errorEnt
         }
       } else if (result === undefined && ext !== 'svg') {
         // Library returned undefined definitively -> invalid image content
@@ -447,14 +443,14 @@ async function* streamCollectIntakeFromZip(
           const oversized = new File([], fileName, {
             type: getMimeType(fileName),
           })
-          const errEnt = createErrorCollectEntry(
+          const errorEnt = createErrorCollectEntry(
             oversized,
             ERR_FILE_EXCEEDS_LIMIT,
             ctx.createItem,
             'buffered',
           )
-          errEnt.item.originalSize = entry.size
-          yield errEnt
+          errorEnt.item.originalSize = entry.size
+          yield errorEnt
           continue
         }
 

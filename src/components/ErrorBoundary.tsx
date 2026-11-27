@@ -10,13 +10,13 @@ interface State {
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  public override state: State = {
-    hasError: false,
-  }
-
   public static getDerivedStateFromError(error: Error): State {
     void error
     return { hasError: true }
+  }
+
+  public override state: State = {
+    hasError: false,
   }
 
   public override componentDidCatch(error: Error, errorInfo: ErrorInfo) {

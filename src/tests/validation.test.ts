@@ -18,13 +18,13 @@ describe('validation', () => {
       expect(hasValidMagicBytesInBuffer(png, 'jpg')).toBe(false)
     })
     it('accepts HEIC/HEIF ftyp signature', () => {
-      const buf = new Uint8Array(12)
-      buf[4] = 0x66
-      buf[5] = 0x74
-      buf[6] = 0x79
-      buf[7] = 0x70
-      expect(hasValidMagicBytesInBuffer(buf, 'heic')).toBe(true)
-      expect(hasValidMagicBytesInBuffer(buf, 'heif')).toBe(true)
+      const buffer = new Uint8Array(12)
+      buffer[4] = 0x66
+      buffer[5] = 0x74
+      buffer[6] = 0x79
+      buffer[7] = 0x70
+      expect(hasValidMagicBytesInBuffer(buffer, 'heic')).toBe(true)
+      expect(hasValidMagicBytesInBuffer(buffer, 'heif')).toBe(true)
     })
   })
 

@@ -29,7 +29,7 @@ export function classifyContent(imageData: ImageData): ContentPreset {
     const step =
       totalPx > MAX_PIXELS_FOR_CLASSIFY ? Math.ceil(totalPx / MAX_PIXELS_FOR_CLASSIFY) : 1
     let uniqueColors = 0
-    const hist: number[] = new Array(HISTOGRAM_BINS).fill(0)
+    const hist = Array.from({ length: HISTOGRAM_BINS }, () => 0)
     for (let i = 0; i < data.length; i += 4 * step) {
       const r = data[i]!
       const g = data[i + 1]!

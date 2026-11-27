@@ -122,6 +122,41 @@ const DEFAULT_PNG_SLOT_ID = (() => {
   return s[0]!.resultId
 })()
 
+async function flushAsyncWork(): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    await Promise.resolve()
+  }
+}
+
+/** Two single-slot rows already in the pool (in-flight) — avoids flaking on scheduler/pool in tests. */
+function setupTwoRowsInFlightProcessing() {
+  useSettingsStore.getState().setOptions({ ...DEFAULT_GLOBAL_OPTIONS })
+  const first = createItem('first', 'first.png')
+  const second = createItem('second', 'second.png')
+  for (const row of [first, second]) {
+    row.status = STATUS_PROCESSING
+    for (const [rid, res] of Object.entries(row.results)) {
+      if (!res) continue
+      const loss = res.lossless
+      row.results[rid] = {
+        ...res,
+        lossless: loss ?? false,
+        status: STATUS_PROCESSING,
+      }
+    }
+  }
+  registerDirectDropOriginal(first.id, new File(['x'], 'first.png', { type: 'image/png' }))
+  registerDirectDropOriginal(second.id, new File(['x'], 'second.png', { type: 'image/png' }))
+  useImageStore.setState({
+    itemOrder: [first.id, second.id],
+    items: new Map([
+      [first.id, first],
+      [second.id, second],
+    ]),
+  })
+  return { first, second }
+}
+
 describe('image-store queue progression', () => {
   beforeEach(async () => {
     useSettingsStore.getState().resetToDefaults()
@@ -160,41 +195,6 @@ describe('image-store queue progression', () => {
     vi.unstubAllGlobals()
     vi.restoreAllMocks()
   })
-
-  async function flushAsyncWork(): Promise<void> {
-    for (let i = 0; i < 40; i++) {
-      await Promise.resolve()
-    }
-  }
-
-  /** Two single-slot rows already in the pool (in-flight) — avoids flaking on scheduler/pool in tests. */
-  function setupTwoRowsInFlightProcessing() {
-    useSettingsStore.getState().setOptions({ ...DEFAULT_GLOBAL_OPTIONS })
-    const first = createItem('first', 'first.png')
-    const second = createItem('second', 'second.png')
-    for (const row of [first, second]) {
-      row.status = STATUS_PROCESSING
-      for (const [rid, res] of Object.entries(row.results)) {
-        if (!res) continue
-        const loss = res.lossless
-        row.results[rid] = {
-          ...res,
-          lossless: loss ?? false,
-          status: STATUS_PROCESSING,
-        }
-      }
-    }
-    registerDirectDropOriginal(first.id, new File(['x'], 'first.png', { type: 'image/png' }))
-    registerDirectDropOriginal(second.id, new File(['x'], 'second.png', { type: 'image/png' }))
-    useImageStore.setState({
-      itemOrder: [first.id, second.id],
-      items: new Map([
-        [first.id, first],
-        [second.id, second],
-      ]),
-    })
-    return { first, second }
-  }
 
   it('keeps row in pendingIds when every slot is PROCESSING (no PENDING) after a full dispatch', async () => {
     useSettingsStore.getState().setOptions(multiFormatOptions)

@@ -5,8 +5,8 @@
  * Optional overrides: test-images/quality-thresholds.jsonc (per-file ssimMin, psnrMin).
  * Scope: same small set as E2E. See docs/ACCEPTANCE-CRITERIA.md.
  *
- * Usage: node scripts/quality-gate.mjs <originalsDir> <optimizedDir>
- * Example: node scripts/quality-gate.mjs test-images ./test-output
+ * Usage: bun scripts/quality-gate.mjs <originalsDir> <optimizedDir>
+ * Example: bun scripts/quality-gate.mjs test-images ./test-output
  *
  * If the gate fails: inspect reported image(s), SSIM and PSNR. Consider
  * tuning encode paths in src/workers/optimize-task-core.ts (or related codecs)
@@ -183,7 +183,7 @@ async function main() {
   const optimizedDir = process.argv[3]
 
   if (!optimizedDir) {
-    console.error('Usage: node scripts/quality-gate.mjs <originalsDir> <optimizedDir>')
+    console.error('Usage: bun scripts/quality-gate.mjs <originalsDir> <optimizedDir>')
     console.error('Optimized dir is required (e.g. output from E2E export or reference run).')
     process.exit(1)
   }
@@ -198,8 +198,10 @@ async function main() {
 
   const pairs = collectPairs(originalsDir, optimizedDir)
   if (pairs.length === 0) {
-    console.log('No raster (original, optimized) pairs found. Skipping perceptual gate.')
-    process.exit(0)
+    console.error(
+      'No raster (original, optimized) pairs found. Run bun run test:e2e:benchmark first.',
+    )
+    process.exit(1)
   }
 
   const thresholds = loadQualityThresholds(originalsDir)

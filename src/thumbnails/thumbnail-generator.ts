@@ -115,16 +115,16 @@ async function pump(): Promise<void> {
     const data = await api.generate(next.id, next.file, next.file.type)
 
     if (data.type === 'THUMB_OK') {
-      const urlStr = URL.createObjectURL(data.blob)
-      thumbnailCacheSet(data.id, urlStr)
+      const urlString = URL.createObjectURL(data.blob)
+      thumbnailCacheSet(data.id, urlString)
 
-      const isStillCached = thumbnailCachePeek(data.id) === urlStr
+      const isStillCached = thumbnailCachePeek(data.id) === urlString
       if (isStillCached) {
         const item = imageStore$.items[data.id]?.peek() as ImageItem | undefined
         if (item) {
           const prev = item.previewUrl
           batch(() => {
-            const nextItem = { ...item, previewUrl: urlStr }
+            const nextItem = { ...item, previewUrl: urlString }
             if (data.width && data.height && (!item.width || !item.height)) {
               nextItem.width = data.width
               nextItem.height = data.height
@@ -134,7 +134,7 @@ async function pump(): Promise<void> {
           if (prev) URL.revokeObjectURL(prev)
         }
       } else {
-        URL.revokeObjectURL(urlStr)
+        URL.revokeObjectURL(urlString)
       }
     } else if (data.type === 'THUMB_ERR') {
       console.warn('thumbnail worker', data.id, data.error)

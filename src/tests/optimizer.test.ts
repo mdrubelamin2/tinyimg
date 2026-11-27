@@ -16,10 +16,4 @@ describe('Optimizer Contract', () => {
     expect(getMimeType('test.jpg')).toBe('image/jpeg')
     expect(getMimeType('test.bin')).toBe(DEFAULT_MIME)
   })
-
-  it('should handle ZIP files by extension', () => {
-    const isZip = (name: string) => name.endsWith('.zip')
-    expect(isZip('backup.zip')).toBe(true)
-    expect(isZip('image.png')).toBe(false)
-  })
 })

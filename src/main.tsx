@@ -29,10 +29,14 @@ void (async () => {
   if ('serviceWorker' in navigator) {
     const swUrl = import.meta.env.DEV ? '/dev-sw.js?dev-sw' : '/sw.js'
 
-    const hasExistingController = navigator.serviceWorker.controller !== null
+    let isControlled = navigator.serviceWorker.controller !== null
 
     navigator.serviceWorker.addEventListener('controllerchange', () => {
-      if (hasExistingController) globalThis.location.reload()
+      if (isControlled) {
+        globalThis.location.reload()
+        return
+      }
+      isControlled = true
     })
 
     void (async () => {
@@ -42,7 +46,6 @@ void (async () => {
           updateViaCache: 'none',
         })
         console.info('Service Worker registered!', registration)
-        void registration.update()
       } catch (error) {
         console.error('Service Worker registration failed:', error)
       }

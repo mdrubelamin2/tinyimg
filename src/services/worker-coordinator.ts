@@ -25,6 +25,7 @@ const responseBuffer: WorkerOutbound[] = []
 const errorBuffer: (null | Task)[] = []
 let isFlushScheduled = false
 let isScheduling = false
+let isRescheduleRequested = false
 
 export function applyWorkerError(task: null | Task): void {
   errorBuffer.push(task)
@@ -161,6 +162,22 @@ export function batchApplyResults(): void {
   })
 }
 
+export function deliverWorkerResult(response: WorkerOutbound): void {
+  try {
+    applyWorkerResult(response)
+  } catch (error) {
+    console.error('Failed to apply worker result', error)
+    if (response.type !== 'RESULT') throw error
+    applyWorkerResult({
+      error: ERR_WORKER,
+      format: response.format,
+      id: response.id,
+      resultId: response.resultId,
+      type: 'ERROR',
+    })
+  }
+}
+
 export async function destroyPool() {
   if (!pool) {
     return
@@ -185,14 +202,17 @@ export function getPool(): WorkerPool {
       applyWorkerError(task)
     },
     onMessage: (_workerIndex, data) => {
-      applyWorkerResult(data as WorkerOutbound)
+      deliverWorkerResult(data as WorkerOutbound)
     },
   })
   return pool
 }
 
 export async function processNextAsync(options: GlobalOptions): Promise<void> {
-  if (isScheduling) return
+  if (isScheduling) {
+    isRescheduleRequested = true
+    return
+  }
   isScheduling = true
 
   try {
@@ -262,6 +282,10 @@ export async function processNextAsync(options: GlobalOptions): Promise<void> {
     }
   } finally {
     isScheduling = false
+    if (isRescheduleRequested) {
+      isRescheduleRequested = false
+      void processNextAsync(options)
+    }
   }
 }
 

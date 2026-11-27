@@ -3,15 +3,16 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 import { E2E_DEFAULT_TIMEOUT_MS, E2E_OPTIMIZATION_TIMEOUT_MS } from './constants'
+import { openApp } from './open-app'
 
 test.describe('TinyIMG Basic Flow', () => {
   test.beforeEach(async ({ page }) => {
-    await page.goto('/')
+    await openApp(page)
   })
 
   test('smoke: optimize one image and get success', async ({ page }) => {
     const filePath = path.join(process.cwd(), 'test-images', 'png-1.png')
-    if (!fs.existsSync(filePath)) return
+    expect(fs.existsSync(filePath)).toBe(true)
     const dropzone = page.getByRole('button', {
       name: /drop files or click to choose/i,
     })
@@ -28,7 +29,7 @@ test.describe('TinyIMG Basic Flow', () => {
 
   test('Escape closes the preview', async ({ page }) => {
     const filePath = path.join(process.cwd(), 'test-images', 'png-1.png')
-    if (!fs.existsSync(filePath)) return
+    expect(fs.existsSync(filePath)).toBe(true)
     await page.locator('input[type="file"]').setInputFiles(filePath)
     const row = page.locator('[data-testid^="queue-row-"]').first()
     await expect(row.getByRole('button', { name: /^Download / })).toHaveCount(1, {
@@ -45,7 +46,7 @@ test.describe('TinyIMG Basic Flow', () => {
 
   test('Download All streams a ZIP through the service worker', async ({ page }) => {
     const filePath = path.join(process.cwd(), 'test-images', 'png-1.png')
-    if (!fs.existsSync(filePath)) return
+    expect(fs.existsSync(filePath)).toBe(true)
     await page.locator('input[type="file"]').setInputFiles(filePath)
     const row = page.locator('[data-testid^="queue-row-"]').first()
     await expect(row.getByRole('button', { name: /^Download / })).toHaveCount(1, {
@@ -80,7 +81,7 @@ test.describe('TinyIMG Basic Flow', () => {
   test('custom formats × custom sizes yields multiple download chips', async ({ page }) => {
     test.setTimeout(120_000)
     const filePath = path.join(process.cwd(), 'test-images', 'png-1.png')
-    if (!fs.existsSync(filePath)) return
+    expect(fs.existsSync(filePath)).toBe(true)
 
     await page.getByRole('button', { name: 'Custom' }).first().click()
     await page.getByRole('button', { name: 'AVIF' }).click()

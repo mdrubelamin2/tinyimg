@@ -4,6 +4,14 @@ import { describe, expect, it, vi } from 'vitest'
 import type { WorkerOutbound } from '@/lib/queue/types'
 import type { OptimizePayload, OptimizerAPI } from '@/workers/worker-pool-v2'
 
+const workerScope = vi.hoisted(() => {
+  const handlers: ((event: unknown) => void)[] = []
+  vi.stubGlobal('addEventListener', (_type: string, handler: (event: unknown) => void) => {
+    handlers.push(handler)
+  })
+  return { handlers }
+})
+
 const codecs = vi.hoisted(() => ({
   neverSettles: () => new Promise<void>(() => {}),
 }))
@@ -31,7 +39,7 @@ await import('@/workers/optimizer.worker')
 
 function connect(): Comlink.Remote<OptimizerAPI> {
   const channel = new MessageChannel()
-  const onmessage = globalThis.onmessage as unknown as (event: unknown) => void
+  const onmessage = workerScope.handlers.at(-1)!
   onmessage({ data: { port: channel.port2, type: 'TASK_START' } })
   return Comlink.wrap<OptimizerAPI>(channel.port1)
 }

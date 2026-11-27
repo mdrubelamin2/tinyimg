@@ -16,6 +16,8 @@ setCacheNameDetails({
   suffix: BUILD_TIME,
 })
 
+const WASM_CACHE_NAME = `tinyimg-wasm-${BUILD_TIME}`
+
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: (PrecacheEntry | string)[]
 }
@@ -50,6 +52,24 @@ self.addEventListener('message', (event) => {
     },
     5 * 60 * 1000,
   )
+})
+
+async function cacheFirst(request: Request): Promise<Response> {
+  const cache = await caches.open(WASM_CACHE_NAME)
+  const cached = await cache.match(request)
+  if (cached) return cached
+  const response = await fetch(request)
+  if (response.ok) await cache.put(request, response.clone())
+  return response
+}
+
+self.addEventListener('fetch', (event) => {
+  const url = new URL(event.request.url)
+  const isOwnWasm =
+    url.origin === self.location.origin &&
+    url.pathname.startsWith('/assets/') &&
+    url.pathname.endsWith('.wasm')
+  if (isOwnWasm) event.respondWith(cacheFirst(event.request))
 })
 
 // Register our custom fetch handler BEFORE Serwist to intercept ZIP downloads
@@ -144,10 +164,10 @@ self.addEventListener('fetch', (event) => {
       } catch (error) {
         // Send error to clients
         const clients = await self.clients.matchAll()
-        const errMsg = error instanceof Error ? error.message : String(error)
+        const errorMessage = error instanceof Error ? error.message : String(error)
         for (const client of clients) {
           client.postMessage({
-            message: `SW: ERROR - ${errMsg}`,
+            message: `SW: ERROR - ${errorMessage}`,
             type: 'SW_DIAGNOSTIC',
           })
         }

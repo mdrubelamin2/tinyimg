@@ -56,7 +56,9 @@ export async function toBase64(buffer: ArrayBuffer): Promise<string> {
       if (base64) resolve(base64)
       else reject(new Error('Failed to parse base64 from Data URL'))
     })
-    reader.onerror = () => reject(reader.error)
+    reader.addEventListener('error', () => {
+      reject(reader.error)
+    })
     reader.readAsDataURL(blob)
   })
 }
@@ -74,8 +76,8 @@ export function toErrorMessage(error: unknown, fallback: string): string {
   }
   if (typeof error === 'object') {
     const o = error as Record<string, unknown>
-    const msg = o['message']
-    if (typeof msg === 'string' && msg.trim()) return msg.trim()
+    const message = o['message']
+    if (typeof message === 'string' && message.trim()) return message.trim()
     const detail = o['detail']
     if (typeof detail === 'string' && detail.trim()) return detail.trim()
     const reason = o['reason']

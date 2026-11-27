@@ -103,7 +103,7 @@ export function schedulePersistWorkerResults(results: WorkerOutboundResult[]): v
       while (queue.length > 0) {
         let response: null | WorkerOutboundResult = queue.shift()!
         if (!response) continue
-        const byteLen = response.encodedBytes.byteLength
+        const byteLength = response.encodedBytes.byteLength
         heapMetrics.persistPipelineEnter()
         const t0 = performance.now()
         try {
@@ -158,12 +158,14 @@ export function schedulePersistWorkerResults(results: WorkerOutboundResult[]): v
               inFlightTasks$[`${response!.id}:${rid}`]!.delete()
             })
           } catch (error) {
-            const msg = isQuotaExceededError(error) ? ERR_PERSIST_STORAGE_FULL : ERR_PERSIST_FAILED
-            maybeToastPersistError(msg)
-            applyPersistFailure(response, msg)
+            const message = isQuotaExceededError(error)
+              ? ERR_PERSIST_STORAGE_FULL
+              : ERR_PERSIST_FAILED
+            maybeToastPersistError(message)
+            applyPersistFailure(response, message)
           }
         } finally {
-          heapMetrics.persistDurationMs(performance.now() - t0, byteLen)
+          heapMetrics.persistDurationMs(performance.now() - t0, byteLength)
           heapMetrics.persistPipelineExit()
           if (response) {
             response.encodedBytes = null as unknown as ArrayBuffer

@@ -17,12 +17,6 @@ import { theme$ } from '@/store/theme-store'
 export function useTheme() {
   const theme = useValue(() => resolveTheme(theme$.get()))
 
-  const setTheme = (next: StoredTheme) => {
-    safeSetItem(THEME_STORAGE_KEY, next)
-    syncThemeToDom(resolveStoredTheme(next))
-    theme$.set(next)
-  }
-
   const toggleTheme = () => {
     theme$.set((prev) => {
       const next = resolveStoredTheme(prev) === 'dark' ? ('light' as const) : ('dark' as const)
@@ -33,4 +27,10 @@ export function useTheme() {
   }
 
   return { setTheme, theme, toggleTheme } as const
+}
+
+function setTheme(next: StoredTheme): void {
+  safeSetItem(THEME_STORAGE_KEY, next)
+  syncThemeToDom(resolveStoredTheme(next))
+  theme$.set(next)
 }

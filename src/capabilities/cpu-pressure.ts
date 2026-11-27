@@ -1,6 +1,8 @@
 import { useImageStore } from '@/store/image-store'
 import { computeConcurrency } from '@/workers/worker-pool-v2'
 
+function noop(): void {}
+
 const PRESSURE_SAMPLE_MS = 10_000
 const IS_OBSERVE_PRESSURE = false
 
@@ -22,7 +24,7 @@ export function subscribeCpuPressureToast(): () => void {
   ) => PressureObserverInstance
   const PO = (globalThis as unknown as { PressureObserver?: PressureObserverCtor }).PressureObserver
   if (!PO || !IS_OBSERVE_PRESSURE) {
-    return () => {}
+    return noop
   }
   let last: null | string = null
   const observer = new PO(
@@ -43,7 +45,7 @@ export function subscribeCpuPressureToast(): () => void {
   try {
     observer.observe('cpu')
   } catch {
-    return () => {}
+    return noop
   }
   return () => {
     try {

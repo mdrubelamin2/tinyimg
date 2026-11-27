@@ -13,6 +13,7 @@ import { useState } from 'react'
 
 import type { GlobalOptions, LosslessEncoding, OutputSizePreset } from '@/constants'
 
+import { canEncodeHeic } from '@/capabilities/heic-encode'
 import {
   DEFAULT_GLOBAL_OPTIONS,
   newOutputSizePresetId,
@@ -121,7 +122,9 @@ export function ConfigPanel() {
     updateDraft('formats', newFormats)
   }
 
-  const availableFormats = SVG_INTERNAL_FORMATS
+  const availableFormats = canEncodeHeic()
+    ? SVG_INTERNAL_FORMATS
+    : SVG_INTERNAL_FORMATS.filter((f) => f !== 'heic' && f !== 'heif')
   const isAllFormatsSelected = formats.length === availableFormats.length
   const isSomeFormatsSelected = formats.length > 0
 
@@ -258,6 +261,7 @@ export function ConfigPanel() {
           >
             {availableFormats.map((f) => (
               <button
+                aria-pressed={formats.includes(f)}
                 className={cn(
                   'flex min-h-[44px] items-center justify-between rounded-xl border px-3 py-2.5 transition-colors duration-200',
                   formats.includes(f)

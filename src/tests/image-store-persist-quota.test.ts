@@ -45,22 +45,48 @@ function createProcessingTwoSlotItem(id: string): ImageItem {
   }
 }
 
+async function flushAsyncWork(): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    await Promise.resolve()
+  }
+}
+
+function resultAt(i: number): WorkerOutboundResult {
+  return {
+    encodedBytes: ab('x'),
+    format: 'png',
+    formattedSize: '1',
+    id: 'a',
+    label: 'x',
+    lossless: false,
+    mimeType: 'image/png',
+    resultId: `r${i}`,
+    savingsPercent: 0,
+    size: 1,
+    type: 'RESULT',
+  }
+}
+
+function resultPayload(id: string, resultId: string, data: string): WorkerOutboundResult {
+  const enc = new TextEncoder().encode(data)
+  return {
+    encodedBytes: enc.buffer.slice(enc.byteOffset, enc.byteOffset + enc.byteLength),
+    format: resultId,
+    formattedSize: String(data.length),
+    id,
+    label: resultId,
+    lossless: false,
+    mimeType: 'image/png',
+    resultId,
+    savingsPercent: 0,
+    size: data.length,
+    type: 'RESULT',
+  }
+}
+
 describe('chunkResultResponsesForPersist', () => {
   it('splits when item count exceeds max', () => {
-    const mk = (i: number): WorkerOutboundResult => ({
-      encodedBytes: ab('x'),
-      format: 'png',
-      formattedSize: '1',
-      id: 'a',
-      label: 'x',
-      lossless: false,
-      mimeType: 'image/png',
-      resultId: `r${i}`,
-      savingsPercent: 0,
-      size: 1,
-      type: 'RESULT',
-    })
-    const rows = Array.from({ length: RESULT_PERSIST_BATCH_MAX_ITEMS + 2 }, (_, i) => mk(i))
+    const rows = Array.from({ length: RESULT_PERSIST_BATCH_MAX_ITEMS + 2 }, (_, i) => resultAt(i))
     const chunks = chunkResultResponsesForPersist(rows)
     expect(chunks.length).toBeGreaterThanOrEqual(2)
     expect(chunks[0]!.length).toBe(RESULT_PERSIST_BATCH_MAX_ITEMS)
@@ -69,9 +95,9 @@ describe('chunkResultResponsesForPersist', () => {
 
   it('splits when byte budget would be exceeded', () => {
     const half = Math.floor(RESULT_PERSIST_BATCH_MAX_BYTES / 2) + 1
-    const buf = new ArrayBuffer(half)
+    const buffer = new ArrayBuffer(half)
     const a: WorkerOutboundResult = {
-      encodedBytes: buf,
+      encodedBytes: buffer,
       format: 'png',
       formattedSize: '1',
       id: 'a',
@@ -119,29 +145,6 @@ describe('schedulePersistWorkerResults quota handling', () => {
     useImageStore.getState().clearAll()
   })
 
-  async function flushAsyncWork(): Promise<void> {
-    for (let i = 0; i < 40; i++) {
-      await Promise.resolve()
-    }
-  }
-
-  function resultPayload(id: string, resultId: string, data: string): WorkerOutboundResult {
-    const enc = new TextEncoder().encode(data)
-    return {
-      encodedBytes: enc.buffer.slice(enc.byteOffset, enc.byteOffset + enc.byteLength),
-      format: resultId,
-      formattedSize: String(data.length),
-      id,
-      label: resultId,
-      lossless: false,
-      mimeType: 'image/png',
-      resultId,
-      savingsPercent: 0,
-      size: data.length,
-      type: 'RESULT',
-    }
-  }
-
   it('does not drop remaining items in the same batch when first persist throws QuotaExceededError', async () => {
     const id = 'dual'
     const item = createProcessingTwoSlotItem(id)
@@ -152,9 +155,9 @@ describe('schedulePersistWorkerResults quota handling', () => {
     })
     registerDirectDropOriginal(id, new File(['x'], 'x.png', { type: 'image/png' }))
 
-    const quotaErr = new DOMException('quota', 'QuotaExceededError')
+    const quotaError = new DOMException('quota', 'QuotaExceededError')
     vi.mocked(persistEncodedOutput)
-      .mockRejectedValueOnce(quotaErr)
+      .mockRejectedValueOnce(quotaError)
       .mockResolvedValueOnce({ payloadKey: 'out:ok' })
 
     useImageStore.getState()._applyWorkerResult(resultPayload(id, 'png', 'first'))
@@ -193,9 +196,9 @@ describe('schedulePersistWorkerResults quota handling', () => {
     registerDirectDropOriginal(id1, new File(['a'], 'a.png', { type: 'image/png' }))
     registerDirectDropOriginal(id2, new File(['b'], 'b.png', { type: 'image/png' }))
 
-    const quotaErr = new DOMException('quota', 'QuotaExceededError')
+    const quotaError = new DOMException('quota', 'QuotaExceededError')
     vi.mocked(persistEncodedOutput)
-      .mockRejectedValueOnce(quotaErr)
+      .mockRejectedValueOnce(quotaError)
       .mockResolvedValue({ payloadKey: 'out:ok' })
 
     useImageStore.getState()._applyWorkerResult(resultPayload(id1, 'png', 'fail-batch'))

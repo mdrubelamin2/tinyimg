@@ -157,8 +157,8 @@ export const imageStoreSingleton = {
   async downloadAll() {
     const items = imageStore$.items.peek()
     const order = imageStore$.itemOrder.peek()
-    const arr = order.map((id) => items[id]).filter((i): i is ImageItem => i != null)
-    await buildAndDownloadZip(arr)
+    const array = order.map((id) => items[id]).filter((i): i is ImageItem => i != null)
+    await buildAndDownloadZip(array)
   },
 
   get itemOrder() {
@@ -338,15 +338,15 @@ export const useImageStore = Object.assign(
 )
 
 export const selectOrderedItems = (state: typeof imageStoreSingleton): ImageItem[] => {
-  const itemsObj: Record<string, ImageItem | undefined> = {}
+  const itemsObject: Record<string, ImageItem | undefined> = {}
   if (state.items instanceof Map) {
     for (const [id, item] of state.items) {
-      itemsObj[id] = item
+      itemsObject[id] = item
     }
   } else {
-    Object.assign(itemsObj, state.items)
+    Object.assign(itemsObject, state.items)
   }
-  return itemsToArray(itemsObj, state.itemOrder)
+  return itemsToArray(itemsObject, state.itemOrder)
 }
 
 export const selectItemCount = (): number => {

@@ -12,7 +12,7 @@ export default defineConfig({
     exclude: ['src/tests/e2e/**'],
     globals: true,
     include: ['src/tests/**/*.test.ts'],
-    pool: 'threads',
+    pool: 'threads', // the default forks pool times out terminating workers under Bun
     setupFiles: ['./src/tests/vitest-setup.ts'],
   },
 })

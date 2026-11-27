@@ -10,26 +10,39 @@ import {
   snapshotDataTransferItemsAsync,
 } from '@/lib/queue/queue-intake'
 
+/**
+ * Models the browser's live DataTransferItemList: it is only populated while the drop
+ * event handler runs, and is emptied (length 0, indexes gone) on the next microtask.
+ */
 class MockDataTransferItemList {
   [index: number]: DataTransferItem
 
-  readonly items: DataTransferItem[]
+  private expired = false
 
-  readonly length: number
+  readonly items: DataTransferItem[]
 
   constructor(items: DataTransferItem[]) {
     this.items = items
-    this.length = items.length
+  }
+
+  get length() {
+    return this.expired ? 0 : this.items.length
   }
 
   item(index: number) {
-    return this.items[index] ?? null
+    return this.expired ? null : (this.items[index] ?? null)
   }
 
   prime() {
     for (let i = 0; i < this.items.length; i++) {
       this[i] = this.items[i]!
     }
+    queueMicrotask(() => {
+      this.expired = true
+      for (let i = 0; i < this.items.length; i++) {
+        Reflect.deleteProperty(this, i)
+      }
+    })
   }
 }
 

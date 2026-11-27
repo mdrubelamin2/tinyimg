@@ -143,10 +143,10 @@ function injectSvgDimensionsStringFallback(svgText: string, width: number, heigh
   const prefix = trimmed.slice(0, idx)
   const afterSvg = trimmed.slice(idx + 4)
   const leadingWs = /^\s*/.exec(afterSvg)?.[0] ?? ''
-  let attrs = afterSvg.slice(leadingWs.length)
-  attrs = attrs.replaceAll(/\bwidth\s*=\s*["'][^"']*["']\s*/gi, '')
-  attrs = attrs.replaceAll(/\bheight\s*=\s*["'][^"']*["']\s*/gi, '')
+  let attributes = afterSvg.slice(leadingWs.length)
+  attributes = attributes.replaceAll(/\bwidth\s*=\s*["'][^"']*["']\s*/gi, '')
+  attributes = attributes.replaceAll(/\bheight\s*=\s*["'][^"']*["']\s*/gi, '')
   const openTag = `<svg${leadingWs}`
-  const sep = leadingWs.length > 0 ? '' : ' '
-  return `${prefix}${openTag}${sep}width="${w}" height="${h}" ${attrs}`
+  const separator = leadingWs.length > 0 ? '' : ' '
+  return `${prefix}${openTag}${separator}width="${w}" height="${h}" ${attributes}`
 }

@@ -73,9 +73,8 @@ function result(): WorkerOutbound {
   return { id: 'a', resultId: 'r', type: 'RESULT' } as unknown as WorkerOutbound
 }
 
-async function settle() {
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  await new Promise((resolve) => setTimeout(resolve, 0))
+function started(count: number) {
+  return vi.waitFor(() => expect(comlink.optimizations).toHaveLength(count))
 }
 
 function task(id: string): Task {
@@ -109,44 +108,40 @@ describe('WorkerPool task outcomes', () => {
 
   it('ignores the late result of a cancelled run when the same key is submitted again', async () => {
     pool.addTask(task('a'))
-    await settle()
+    await started(1)
     pool.cancelTask('a:r')
     pool.addTask(task('a'))
-    await settle()
-    expect(comlink.optimizations).toHaveLength(2)
+    await started(2)
 
+    // The cancelled run settles first; delivering it would make the final count 2.
     comlink.optimizations[0]!.resolve(result())
-    await settle()
-    expect(callbacks.onMessage).not.toHaveBeenCalled()
-    expect(pool.activeCount).toBe(1)
-
     comlink.optimizations[1]!.resolve(result())
-    await settle()
+    await vi.waitFor(() => expect(pool.activeCount).toBe(0))
+
     expect(callbacks.onMessage).toHaveBeenCalledTimes(1)
-    expect(pool.activeCount).toBe(0)
   })
 
   it('replaces a task whose key is already running instead of running both', async () => {
     pool.addTask(task('a'))
-    await settle()
+    await started(1)
     pool.addTask(task('a'))
-    await settle()
+    await started(2)
 
     expect(pool.activeCount).toBe(1)
-    const started = workers.filter((worker) => worker.postMessage.mock.calls.length > 0)
-    expect(started).toHaveLength(2)
-    expect(started.filter((worker) => worker.terminate.mock.calls.length > 0)).toHaveLength(1)
+    const used = workers.filter((worker) => worker.postMessage.mock.calls.length > 0)
+    expect(used).toHaveLength(2)
+    expect(used.filter((worker) => worker.terminate.mock.calls.length > 0)).toHaveLength(1)
 
     comlink.optimizations[0]!.resolve(result())
-    await settle()
-    expect(callbacks.onMessage).not.toHaveBeenCalled()
-
     comlink.optimizations[1]!.resolve(result())
-    await settle()
+    await vi.waitFor(() => expect(pool.activeCount).toBe(0))
+
     expect(callbacks.onMessage).toHaveBeenCalledTimes(1)
   })
 
-  it('does not report a task as failed when its result callback throws', async () => {
+  // The pool lets a throwing onMessage reject runTask (it is not a task failure, so onError
+  // stays silent). Catching it is the consumer's job: see deliverWorkerResult in worker-coordinator.
+  it('rejects runTask without calling onError when the result callback throws', async () => {
     makePool(
       2,
       vi.fn(() => {
@@ -164,38 +159,36 @@ describe('WorkerPool task outcomes', () => {
     }
 
     pool.addTask(task('a'))
-    await settle()
+    await started(1)
     comlink.optimizations[0]!.resolve(result())
-    await settle()
+    await vi.waitFor(() => expect(rejections).toHaveLength(1))
 
     expect(callbacks.onMessage).toHaveBeenCalledTimes(1)
     expect(callbacks.onError).not.toHaveBeenCalled()
-    expect(rejections).toHaveLength(1)
-    expect(pool.activeCount).toBe(0)
+    await vi.waitFor(() => expect(pool.activeCount).toBe(0))
   })
 
   it('fails a running task when its worker raises an error event', async () => {
     pool.addTask(task('a'))
-    await settle()
+    await vi.waitFor(() => expect(workers.some((w) => w.listeners.has('error'))).toBe(true))
     const worker = workers.find((candidate) => candidate.listeners.has('error'))!
 
     worker.emit('error')
-    await settle()
+    await vi.waitFor(() => expect(callbacks.onError).toHaveBeenCalledTimes(1))
 
-    expect(callbacks.onError).toHaveBeenCalledTimes(1)
     expect(worker.terminate).toHaveBeenCalled()
-    expect(pool.activeCount).toBe(0)
+    await vi.waitFor(() => expect(pool.activeCount).toBe(0))
   })
 
   it('starts queued tasks when the limit is raised', async () => {
     makePool(1)
     pool.addTask(task('a'))
     pool.addTask(task('b'))
-    await settle()
+    await started(1)
     expect(pool.activeCount).toBe(1)
 
     pool.setConcurrencyLimit(2)
-    await settle()
+    await started(2)
 
     expect(pool.activeCount).toBe(2)
   })

@@ -32,6 +32,7 @@ export const DEVICE_MEMORY_RESERVE_GB = 2
 // --- Worker / optimizer ---
 export const MAX_PIXELS = 50_000_000
 export const TASK_TIMEOUT_MS = 120_000
+export const WORKER_UNRESPONSIVE_TIMEOUT_MS = TASK_TIMEOUT_MS + 30_000
 
 // --- Quality slider range ---
 export const OUTPUT_QUALITY_MIN = 1

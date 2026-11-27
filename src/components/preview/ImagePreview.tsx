@@ -41,7 +41,7 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
   const successResults = item
     ? Object.values(item.results)
         .filter((r) => r.status === STATUS_SUCCESS)
-        .sort((a, b) => a.resultId.localeCompare(b.resultId))
+        .toSorted((a, b) => a.resultId.localeCompare(b.resultId))
     : []
 
   const currentResult = item?.results[selectedResultId]
@@ -49,10 +49,6 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
   const optimizedUrl = optimizedObjectUrl
   const originalSize = item?.originalSize ?? 0
   const optimizedSize = currentResult?.size ?? 0
-
-  const isPreviewSupported = (format: string | undefined) => {
-    return isHeicDecodeLikelySupported() || !(format === 'heic' || format === 'heif')
-  }
 
   useEffect(() => {
     let isCancelled = false
@@ -136,10 +132,6 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
   const lastDotIndex = item.fileName.lastIndexOf('.')
   const downloadBaseName =
     lastDotIndex > 0 ? item.fileName.slice(0, Math.max(0, lastDotIndex)) : item.fileName
-
-  const formatBytes = (bytes: number) => {
-    return bytes < BYTES_PER_KB ? `${bytes} B` : `${(bytes / BYTES_PER_KB).toFixed(1)} KB`
-  }
 
   return (
     <ViewTransition>
@@ -314,3 +306,11 @@ const ImagePreview = ({ itemId, onClose, onResultChange, selectedResultId }: Ima
 }
 
 export default ImagePreview
+
+function formatBytes(bytes: number): string {
+  return bytes < BYTES_PER_KB ? `${bytes} B` : `${(bytes / BYTES_PER_KB).toFixed(1)} KB`
+}
+
+function isPreviewSupported(format: string | undefined): boolean {
+  return isHeicDecodeLikelySupported() || !(format === 'heic' || format === 'heif')
+}

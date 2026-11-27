@@ -1,5 +1,6 @@
 import type { ImageItem } from '@/lib/queue/types'
 
+import { replaceUnencodableFormats } from '@/capabilities/heic-encode'
 import {
   type GlobalOptions,
   isValidImageExtension,
@@ -8,6 +9,14 @@ import {
 } from '@/constants'
 
 export function getFormatsToProcess(item: ImageItem, options: GlobalOptions): OutputFormat[] {
+  return replaceUnencodableFormats(selectFormats(item, options))
+}
+
+function normalizeFormat(format: string): string {
+  return format === 'jpg' ? 'jpeg' : format
+}
+
+function selectFormats(item: ImageItem, options: GlobalOptions): OutputFormat[] {
   if (options.useOriginalFormats) {
     const normalizedOriginal = normalizeFormat(item.originalFormat) as OutputFormat
     if (isValidImageExtension(normalizedOriginal)) {
@@ -23,8 +32,4 @@ export function getFormatsToProcess(item: ImageItem, options: GlobalOptions): Ou
     : options.formats
 
   return [...new Set(withOriginal)] as OutputFormat[]
-}
-
-function normalizeFormat(format: string): string {
-  return format === 'jpg' ? 'jpeg' : format
 }

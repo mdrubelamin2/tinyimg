@@ -9,6 +9,8 @@ import wasm from 'vite-plugin-wasm'
 const isAnalyze = process.env.ANALYZE === 'true'
 const isCI = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true'
 const PORT = Number(process.env.PORT || '5173')
+if (!Number.isSafeInteger(PORT))
+  throw new TypeError(`PORT must be an integer, got "${process.env.PORT}"`)
 
 // Dynamic import for mkcert to avoid binary download side-effects in CI
 const mkcertModule = isCI ? null : await import('vite-plugin-mkcert')
@@ -90,7 +92,7 @@ export default defineConfig({
       filename: 'sw.ts',
       injectManifest: {
         globIgnores: ['assets/*.wasm'],
-        globPatterns: ['**/*.{html,webmanifest,svg,png,ico}'],
+        globPatterns: ['**/*.{html,webmanifest,svg,png,ico,js,css,woff,woff2}'],
         injectionPoint: 'self.__WB_MANIFEST',
         maximumFileSizeToCacheInBytes: 2 * 1024 * 1024,
       },

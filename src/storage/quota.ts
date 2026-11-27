@@ -24,7 +24,12 @@ export function isQuotaExceededError(e: unknown): boolean {
 
 /** Request persistent storage (eviction protection). */
 export async function requestPersistence(): Promise<boolean> {
-  return (await navigator.storage?.persist?.()) ?? false
+  try {
+    return (await navigator.storage?.persist?.()) ?? false
+  } catch (error) {
+    console.warn('Persistent storage request failed', error)
+    return false
+  }
 }
 
 const DEFAULT_INTERVAL_MS = 45_000

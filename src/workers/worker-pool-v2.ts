@@ -9,7 +9,7 @@ import * as Comlink from 'comlink'
 import type { Task, TaskOptions, WorkerOutbound } from '@/lib/queue/types'
 
 import { computeOptimalWorkerCount } from '@/capabilities/worker-count'
-import { CONCURRENCY_MIN } from '@/constants/limits'
+import { CONCURRENCY_MIN, WORKER_UNRESPONSIVE_TIMEOUT_MS } from '@/constants/limits'
 import {
   DYNAMIC_SCALE_DELAY_MS,
   MIN_WORKER_STAGGER_MS,
@@ -44,29 +44,21 @@ interface WorkerEntry {
 }
 
 export class WorkerPool {
-  get activeCount(): number {
-    return this.active.size
-  }
-  get concurrencyLimit(): number {
-    return this.maxConcurrent
-  }
   private readonly active = new Map<
     TaskKey,
     { controller: AbortController; port?: MessagePort; task: Task }
   >()
   private activeWorkers = new Map<TaskKey, WorkerEntry>()
   private allWorkers = new Set<WorkerEntry>()
-
   private readonly callbacks: WorkerPoolCallbacks
   private idleWorkers: WorkerEntry[] = []
-  private isPumping = false
 
+  private isPumping = false
   private lastWorkerCreatedMs = Date.now()
   private maxConcurrent: number
+
   private minConcurrent: number
-
   private pending: Task[] = []
-
   private pumpTimeoutId?: ReturnType<typeof setTimeout>
 
   constructor(concurrency: number, callbacks: WorkerPoolCallbacks) {
@@ -74,87 +66,6 @@ export class WorkerPool {
     const { max, min } = dynamicPoolBounds(concurrency)
     this.minConcurrent = min
     this.maxConcurrent = max
-  }
-
-  abortInFlightForItem(id: string): void {
-    this.removeTasksForItem(id)
-    let isChanged = false
-    for (const [key, entry] of this.active) {
-      if (entry.task.id !== id) {
-        continue
-      }
-
-      this.terminateWorkerForTask(key)
-      entry.controller.abort()
-      this.active.delete(key)
-      this.callbacks.onCancelled?.(key)
-      isChanged = true
-    }
-    if (isChanged) this.notifyActiveChange()
-    void this.pump()
-  }
-
-  addTask(task: Task): void {
-    const key = taskKey(task)
-    if (this.active.has(key) || this.pending.some((queued) => taskKey(queued) === key)) {
-      this.cancelTask(key)
-    }
-    this.pending.push(task)
-    void this.pump()
-  }
-
-  cancelTask(taskId: string): void {
-    this.pending = this.pending.filter((t) => `${t.id}:${t.resultId}` !== taskId)
-    let isChanged = false
-    for (const [key, entry] of this.active) {
-      if (`${entry.task.id}:${entry.task.resultId}` !== taskId) {
-        continue
-      }
-
-      this.terminateWorkerForTask(key)
-      entry.controller.abort()
-      this.active.delete(key)
-      this.callbacks.onCancelled?.(taskId)
-      isChanged = true
-    }
-    if (isChanged) this.notifyActiveChange()
-    void this.pump()
-  }
-
-  async destroy(): Promise<void> {
-    clearTimeout(this.pumpTimeoutId)
-    this.pending.length = 0
-    for (const entry of this.active.values()) {
-      entry.controller.abort()
-      entry.port?.close()
-    }
-    this.active.clear()
-
-    for (const entry of this.allWorkers) {
-      clearTimeout(entry.idleTimeoutId)
-      entry.worker.terminate()
-    }
-    this.allWorkers.clear()
-    this.idleWorkers.length = 0
-    this.activeWorkers.clear()
-  }
-
-  removeTasksForItem(id: string): void {
-    this.pending = this.pending.filter((t) => t.id !== id)
-  }
-
-  setConcurrencyLimit(limit: number): void {
-    const { max, min } = dynamicPoolBounds(limit)
-    this.minConcurrent = min
-    this.maxConcurrent = max
-    this.callbacks.onActiveCountChange?.(this.activeCount)
-    void this.pump()
-  }
-
-  async warmup(): Promise<void> {
-    for (let i = 0; i < this.minConcurrent; i++) {
-      this.primeWasmIdleWorker()
-    }
   }
 
   private notifyActiveChange() {
@@ -174,7 +85,16 @@ export class WorkerPool {
     try {
       worker.postMessage({ port: port2, type: 'TASK_START' }, [port2])
       const proxy = Comlink.wrap<OptimizerAPI>(port1)
-      await proxy.preloadWasm()
+      const failedToStart = new Promise<never>((_resolve, reject) => {
+        worker.addEventListener(
+          'error',
+          () => {
+            reject(new Error('Optimizer worker failed to start'))
+          },
+          { once: true },
+        )
+      })
+      await Promise.race([proxy.preloadWasm(), failedToStart])
       proxy[Comlink.releaseProxy]()
     } catch (error) {
       worker.terminate()
@@ -298,6 +218,11 @@ export class WorkerPool {
       handleError()
     }
     workerEntry.worker.addEventListener('error', onWorkerError)
+    const watchdogId = setTimeout(() => {
+      if (!isCurrent()) return
+      console.error('Optimizer worker stopped responding')
+      handleError()
+    }, WORKER_UNRESPONSIVE_TIMEOUT_MS)
 
     let result: WorkerOutbound
     try {
@@ -320,6 +245,7 @@ export class WorkerPool {
       }
       return
     } finally {
+      clearTimeout(watchdogId)
       workerEntry.worker.removeEventListener('error', onWorkerError)
     }
 
@@ -328,10 +254,10 @@ export class WorkerPool {
       return
     }
 
+    cleanup()
     try {
       this.callbacks.onMessage(0, result)
     } finally {
-      cleanup()
       this.releaseWorker(workerEntry)
       void this.pump()
     }
@@ -347,6 +273,97 @@ export class WorkerPool {
     const active = this.active.get(key)
     if (active?.port) {
       active.port.close()
+    }
+  }
+
+  get activeCount(): number {
+    return this.active.size
+  }
+
+  get concurrencyLimit(): number {
+    return this.maxConcurrent
+  }
+
+  abortInFlightForItem(id: string): void {
+    this.removeTasksForItem(id)
+    let isChanged = false
+    for (const [key, entry] of this.active) {
+      if (entry.task.id !== id) {
+        continue
+      }
+
+      this.terminateWorkerForTask(key)
+      entry.controller.abort()
+      this.active.delete(key)
+      this.callbacks.onCancelled?.(key)
+      isChanged = true
+    }
+    if (isChanged) this.notifyActiveChange()
+    void this.pump()
+  }
+
+  addTask(task: Task): void {
+    const key = taskKey(task)
+    if (this.active.has(key) || this.pending.some((queued) => taskKey(queued) === key)) {
+      this.cancelTask(key)
+    }
+    this.pending.push(task)
+    void this.pump()
+  }
+
+  cancelTask(taskId: string): void {
+    this.pending = this.pending.filter((t) => `${t.id}:${t.resultId}` !== taskId)
+    let isChanged = false
+    for (const [key, entry] of this.active) {
+      if (`${entry.task.id}:${entry.task.resultId}` !== taskId) {
+        continue
+      }
+
+      this.terminateWorkerForTask(key)
+      entry.controller.abort()
+      this.active.delete(key)
+      this.callbacks.onCancelled?.(taskId)
+      isChanged = true
+    }
+    if (isChanged) this.notifyActiveChange()
+    void this.pump()
+  }
+
+  async destroy(): Promise<void> {
+    clearTimeout(this.pumpTimeoutId)
+    this.pending.length = 0
+    for (const entry of this.active.values()) {
+      entry.controller.abort()
+      entry.port?.close()
+    }
+    this.active.clear()
+
+    for (const entry of this.allWorkers) {
+      clearTimeout(entry.idleTimeoutId)
+      entry.worker.terminate()
+    }
+    this.allWorkers.clear()
+    this.idleWorkers.length = 0
+    this.activeWorkers.clear()
+  }
+
+  removeTasksForItem(id: string): void {
+    this.pending = this.pending.filter((t) => t.id !== id)
+  }
+
+  setConcurrencyLimit(limit: number): void {
+    const { max, min } = dynamicPoolBounds(limit)
+    this.minConcurrent = min
+    this.maxConcurrent = max
+    this.callbacks.onActiveCountChange?.(this.activeCount)
+    void this.pump()
+  }
+
+  async warmup(): Promise<void> {
+    const primings = Array.from({ length: this.minConcurrent }, () => this.primeWasmIdleWorker())
+    const outcomes = await Promise.allSettled(primings)
+    for (const outcome of outcomes) {
+      if (outcome.status === 'rejected') console.warn('Worker warmup failed', outcome.reason)
     }
   }
 }

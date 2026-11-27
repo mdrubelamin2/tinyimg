@@ -7,22 +7,22 @@ interface FileEntry {
   key: string
 }
 
-export function createDexieAdapter(dbName?: string): StorageAdapter {
+export function createDexieAdapter(databaseName?: string): StorageAdapter {
   class TinyImgDatabase extends Dexie {
     files!: EntityTable<FileEntry, 'key'>
 
-    constructor(dbName = 'tinyimg-db') {
-      super(dbName)
+    constructor(databaseName_ = 'tinyimg-db') {
+      super(databaseName_)
       this.version(1).stores({
         files: 'key',
       })
     }
   }
 
-  const db = new TinyImgDatabase(dbName)
+  const database = new TinyImgDatabase(databaseName)
   void (async () => {
     try {
-      await db.open()
+      await database.open()
     } catch (error) {
       console.error('[DexieAdapter] db.open failed', error)
     }
@@ -30,29 +30,29 @@ export function createDexieAdapter(dbName?: string): StorageAdapter {
 
   const adapter: StorageAdapter = {
     async clear(): Promise<void> {
-      await db.files.clear()
+      await database.files.clear()
     },
 
     async delete(key: string): Promise<void> {
-      await db.files.delete(key)
+      await database.files.delete(key)
     },
 
     async deleteByPrefix(prefix: string): Promise<number> {
-      const collection = db.files.where('key').startsWith(prefix)
+      const collection = database.files.where('key').startsWith(prefix)
       const count = await collection.count()
       await collection.delete()
       return count
     },
 
     async get(key: string): Promise<ArrayBuffer | null> {
-      const entry = await db.files.get(key)
+      const entry = await database.files.get(key)
       if (!entry) return null
       if (entry.data instanceof ArrayBuffer) return entry.data
       return await entry.data.arrayBuffer()
     },
 
     async getBackedFile(key: string): Promise<File | null> {
-      const entry = await db.files.get(key)
+      const entry = await database.files.get(key)
       if (!entry) return null
       const blob = entry.data instanceof Blob ? entry.data : new Blob([entry.data])
       return new File([blob], key, { type: blob.type })
@@ -84,7 +84,7 @@ export function createDexieAdapter(dbName?: string): StorageAdapter {
     },
 
     async has(key: string): Promise<boolean> {
-      const count = await db.files.where('key').equals(key).count()
+      const count = await database.files.where('key').equals(key).count()
       return count > 0
     },
 
@@ -94,7 +94,7 @@ export function createDexieAdapter(dbName?: string): StorageAdapter {
     },
 
     async set(key: string, data: ArrayBuffer): Promise<void> {
-      await db.files.put({ data, key })
+      await database.files.put({ data, key })
     },
   }
   return adapter

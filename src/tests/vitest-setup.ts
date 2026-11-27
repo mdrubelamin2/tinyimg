@@ -40,20 +40,23 @@ if (globalThis.navigator === undefined) {
  * ImageData polyfill for node environment (used by icodec and other libraries)
  */
 if ((globalThis as unknown as { ImageData: unknown }).ImageData === undefined) {
-  ;(globalThis as unknown as { ImageData: unknown }).ImageData = class ImageData {
-    data: Uint8ClampedArray
-    height: number
-    width: number
-    constructor(dataOrWidth: number | Uint8ClampedArray, widthOrHeight: number, height?: number) {
-      if (dataOrWidth instanceof Uint8ClampedArray) {
-        this.data = dataOrWidth
-        this.width = widthOrHeight
-        this.height = height!
-      } else {
-        this.width = dataOrWidth
-        this.height = widthOrHeight
-        this.data = new Uint8ClampedArray(this.width * this.height * 4)
+  vi.stubGlobal(
+    'ImageData',
+    class ImageData {
+      data: Uint8ClampedArray
+      height: number
+      width: number
+      constructor(dataOrWidth: number | Uint8ClampedArray, widthOrHeight: number, height?: number) {
+        if (dataOrWidth instanceof Uint8ClampedArray) {
+          this.data = dataOrWidth
+          this.width = widthOrHeight
+          this.height = height!
+        } else {
+          this.width = dataOrWidth
+          this.height = widthOrHeight
+          this.data = new Uint8ClampedArray(this.width * this.height * 4)
+        }
       }
-    }
-  }
+    },
+  )
 }

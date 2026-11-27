@@ -10,10 +10,61 @@ import {
 
 import type { ImageItem } from './queue/types'
 
+let isZipInProgress = false
+
 export async function buildAndDownloadZip(items: ImageItem[]): Promise<void> {
-  if (!navigator.serviceWorker || !navigator.serviceWorker.controller) {
-    alert('Service worker is initializing. Please try again in a few seconds.')
-    return
+  if (isZipInProgress) return
+  isZipInProgress = true
+  try {
+    await streamZipDownload(items)
+  } finally {
+    isZipInProgress = false
+  }
+}
+
+export async function downloadStoredOutput(
+  payloadKey: string,
+  format: string,
+  downloadFilename: string,
+): Promise<void> {
+  const mime = mimeForOutputFormat(format)
+  const storage = await getSessionBinaryStorage()
+  const backed = await storage.getBackedFile(payloadKey)
+  const raw = backed ? null : await storage.get(payloadKey)
+  if (!backed && !raw) return
+
+  const url = await createTransientObjectUrlForPayloadKey(payloadKey, mime)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = downloadFilename
+  document.body.append(a)
+  a.click()
+  a.remove()
+  setTimeout(() => {
+    URL.revokeObjectURL(url)
+  }, DOWNLOAD_URL_REVOKE_DELAY_MS)
+}
+
+export function revokeResultUrls(item: ImageItem): void {
+  for (const r of Object.values(item.results)) {
+    if (r.downloadUrl) {
+      URL.revokeObjectURL(r.downloadUrl)
+    }
+    if (r.payloadKey) {
+      void deleteOutputPayloadKey(r.payloadKey)
+    }
+  }
+}
+
+export function revokeResultUrlsForItems(items: ImageItem[]): void {
+  for (const item of items) {
+    revokeResultUrls(item)
+  }
+}
+
+async function streamZipDownload(items: ImageItem[]): Promise<void> {
+  if (!('serviceWorker' in navigator)) {
+    throw new Error('ZIP download needs service worker support, which this browser lacks')
   }
 
   const storage = await getSessionBinaryStorage()
@@ -70,11 +121,12 @@ export async function buildAndDownloadZip(items: ImageItem[]): Promise<void> {
   // Use MessageChannel to get acknowledgment
   const messageChannel = new MessageChannel()
   const manifestReadyPromise = new Promise<void>((resolve) => {
-    messageChannel.port1.onmessage = (event) => {
+    messageChannel.port1.addEventListener('message', (event) => {
       if (event.data.type === 'MANIFEST_READY' && event.data.batchId === batchId) {
         resolve()
       }
-    }
+    })
+    messageChannel.port1.start()
   })
 
   sw.active.postMessage(
@@ -102,44 +154,4 @@ export async function buildAndDownloadZip(items: ImageItem[]): Promise<void> {
   setTimeout(() => {
     iframe.remove()
   }, 5000)
-}
-
-export async function downloadStoredOutput(
-  payloadKey: string,
-  format: string,
-  downloadFilename: string,
-): Promise<void> {
-  const mime = mimeForOutputFormat(format)
-  const storage = await getSessionBinaryStorage()
-  const backed = await storage.getBackedFile(payloadKey)
-  const raw = backed ? null : await storage.get(payloadKey)
-  if (!backed && !raw) return
-
-  const url = await createTransientObjectUrlForPayloadKey(payloadKey, mime)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = downloadFilename
-  document.body.append(a)
-  a.click()
-  a.remove()
-  setTimeout(() => {
-    URL.revokeObjectURL(url)
-  }, DOWNLOAD_URL_REVOKE_DELAY_MS)
-}
-
-export function revokeResultUrls(item: ImageItem): void {
-  for (const r of Object.values(item.results)) {
-    if (r.downloadUrl) {
-      URL.revokeObjectURL(r.downloadUrl)
-    }
-    if (r.payloadKey) {
-      void deleteOutputPayloadKey(r.payloadKey)
-    }
-  }
-}
-
-export function revokeResultUrlsForItems(items: ImageItem[]): void {
-  for (const item of items) {
-    revokeResultUrls(item)
-  }
 }

@@ -18,6 +18,26 @@ describe('JSONC parsing', () => {
     expect(parseJSONC(text)).toEqual({ a: [1, 2], b: { c: 1 } })
   })
 
+  it('keeps // inside a string value', () => {
+    const text = '{ "url": "https://example.com/a//b", // trailing note\n "n": 1 }'
+
+    expect(parseJSONC(text)).toEqual({ n: 1, url: 'https://example.com/a//b' })
+  })
+
+  it('keeps ,} and ,] and block-comment markers inside string values', () => {
+    const text = '{ "s": "a,} b,] /* c */", "t": "x  y", /* gone */ "u": [1,], }'
+
+    expect(parseJSONC(text)).toEqual({ s: 'a,} b,] /* c */', t: 'x  y', u: [1] })
+  })
+
+  it('handles escaped quotes inside strings', () => {
+    expect(parseJSONC('{ "q": "say \\"//\\" ok", }')).toEqual({ q: 'say "//" ok' })
+  })
+
+  it('drops a trailing comma followed by a comment', () => {
+    expect(parseJSONC('{ "a": 1, // last\n}')).toEqual({ a: 1 })
+  })
+
   it.each([EXPECTED_JSONC_PATH, QUALITY_THRESHOLDS_PATH, SIZE_OVERRIDES_PATH])(
     'parses the checked-in file %s',
     (file) => {

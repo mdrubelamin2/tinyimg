@@ -131,12 +131,15 @@ const api: ThumbnailAPI = {
   },
 }
 
-globalThis.onmessage = (event: MessageEvent<{ port: MessagePort; type: string }>) => {
-  if (event.data?.type !== 'INIT') {
-    return
-  }
+globalThis.addEventListener(
+  'message',
+  (event: MessageEvent<{ port: MessagePort; type: string }>) => {
+    if (event.data?.type !== 'INIT') {
+      return
+    }
 
-  const port = event.data.port
-  Comlink.expose(api, port)
-  port.start()
-}
+    const port = event.data.port
+    Comlink.expose(api, port)
+    port.start()
+  },
+)

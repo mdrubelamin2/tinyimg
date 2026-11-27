@@ -29,12 +29,15 @@ const optimizer: OptimizerAPI = {
   },
 }
 
-globalThis.onmessage = (event: MessageEvent<{ port: MessagePort; type: string }>) => {
-  if (event.data?.type !== 'TASK_START') {
-    return
-  }
+globalThis.addEventListener(
+  'message',
+  (event: MessageEvent<{ port: MessagePort; type: string }>) => {
+    if (event.data?.type !== 'TASK_START') {
+      return
+    }
 
-  const port = event.data.port
-  Comlink.expose(optimizer, port)
-  port.start()
-}
+    const port = event.data.port
+    Comlink.expose(optimizer, port)
+    port.start()
+  },
+)

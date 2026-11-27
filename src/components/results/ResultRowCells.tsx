@@ -14,16 +14,6 @@ interface ResultRowCellsProps {
 }
 
 const ResultRowCells = memo(({ id }: ResultRowCellsProps) => {
-  const handlePreview = (item: ImageItem) => {
-    const resultIds = Object.keys(item.results)
-    const firstResultId = resultIds[0]
-    if (!firstResultId) return
-    preview$.set({
-      itemId: item.id,
-      selectedResultId: firstResultId,
-    })
-  }
-
   return (
     <>
       <FilenameCellTable
@@ -43,3 +33,13 @@ const ResultRowCells = memo(({ id }: ResultRowCellsProps) => {
 ResultRowCells.displayName = 'ResultRowCells'
 
 export default ResultRowCells
+
+function handlePreview(item: ImageItem): void {
+  const resultIds = Object.keys(item.results)
+  const firstResultId = resultIds[0]
+  if (!firstResultId) return
+  preview$.set({
+    itemId: item.id,
+    selectedResultId: firstResultId,
+  })
+}

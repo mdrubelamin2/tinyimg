@@ -144,8 +144,6 @@ export function buildOutputSlots(item: ImageItem, options: GlobalOptions): Outpu
     })
   }
 
-  const fmtPart = (format: string) => sanitizeFormatForId(format)
-
   for (const format of formats) {
     if (isVectorSvgSlot(item, format)) {
       slots.push({
@@ -161,7 +159,7 @@ export function buildOutputSlots(item: ImageItem, options: GlobalOptions): Outpu
     }
 
     for (const step of sizeSteps) {
-      const resultId = `${fmtPart(format)}${step.suffix}${losslessSuffix(options, step.preset)}`
+      const resultId = `${sanitizeFormatForId(format)}${step.suffix}${losslessSuffix(options, step.preset)}`
       slots.push({
         format,
         lossless: shouldUseLosslessRasterEncode(options.losslessEncoding, step.preset),

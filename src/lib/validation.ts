@@ -20,8 +20,8 @@ const FILE_HEADER_READ_LENGTH = 16
  * @returns true if file header matches the format
  */
 export async function hasValidMagicBytes(file: File, ext: string): Promise<boolean> {
-  const buf = await file.slice(0, FILE_HEADER_READ_LENGTH).arrayBuffer()
-  return hasMatchingMagicBytes(new Uint8Array(buf), ext)
+  const buffer = await file.slice(0, FILE_HEADER_READ_LENGTH).arrayBuffer()
+  return hasMatchingMagicBytes(new Uint8Array(buffer), ext)
 }
 
 /**
@@ -64,14 +64,14 @@ export async function validateFile(
     return { error: ERR_FILE_EXCEEDS_LIMIT, ok: false }
   }
   const isMagicOk = await hasValidMagicBytes(file, ext)
-  return !isMagicOk ? { error: ERR_INVALID_FILE, ok: false } : { ok: true }
+  return isMagicOk ? { ok: true } : { error: ERR_INVALID_FILE, ok: false }
 }
 
 /** Get MIME type for a filename; re-export for use in ZIP handling. */
 
 /** Magic-byte signatures for image formats (for buffer validation). */
 function hasMatchingMagicBytes(b: Uint8Array, ext: string): boolean {
-  const isEqualAt = (offset: number, arr: number[]) => arr.every((v, i) => b[offset + i] === v)
+  const isEqualAt = (offset: number, array: number[]) => array.every((v, i) => b[offset + i] === v)
   switch (ext) {
     case 'avif': {
       return b.length >= 12 && isEqualAt(4, [0x66, 0x74, 0x79, 0x70])
